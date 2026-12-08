@@ -1,6 +1,6 @@
 # Training and evaluation of OCT-SAM
 
-To install OCT-SAM and segment B-scans with the trained model, see [oct-sam.md](oct-sam.md).
+To install OCT-SAM and segment B-scans with the trained model, see [oct_sam.md](oct_sam.md).
 For the datasets, their layers and their voxel sizes, see [training_data.md](training_data.md).
 
 OCT-SAM is a fine-tuned [MedicoSAM](https://doi.org/10.1109/TMI.2025.3644811) model with the model type `vit_b`.

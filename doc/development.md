@@ -76,9 +76,9 @@ nnU-Net is not a Python dependency. `oct_tools/segmentation/apply_nnunet.py` and
 | Path | Content |
 |---|---|
 | `scripts/process_data/` | Makes, checks and converts the training data, and copies split subsets. See [training_data.md](training_data.md). |
-| `scripts/training/` | Trains OCT-SAM. See [oct-sam_training.md](oct-sam_training.md). |
+| `scripts/training/` | Trains OCT-SAM. See [oct_sam_training.md](oct_sam_training.md). |
 | `scripts/oct-sam/` | Evaluates OCT-SAM: `eval_sam.py` for a folder of B-scans, `eval_iterative_prompting.py` for prompt-based correction. |
-| `scripts/mouse/annotate.py` | Corrects mouse segmentations in napari. See [2d_mouse.md](2d_mouse.md). |
+| `scripts/mouse/annotate.py` | Corrects mouse segmentations in napari. See [mouse.md](mouse.md). |
 | `scripts/compare_seg_to_thickness_measurement.py` | Compares nnU-Net thicknesses with manual measurements. |
 
 ## Results
@@ -91,7 +91,7 @@ nnU-Net is not a Python dependency. `oct_tools/segmentation/apply_nnunet.py` and
 | `results/clinical_validation/` | Manual and nnU-Net thickness measurements |
 | `results/figures/` | Scripts for the figures |
 
-The file names use internal model names. See [oct-sam_training.md](oct-sam_training.md#for-maintainers).
+The file names use internal model names. See [oct_sam_training.md](oct_sam_training.md#for-maintainers).
 
 ## Conventions
 

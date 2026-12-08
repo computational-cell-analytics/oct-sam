@@ -79,7 +79,7 @@ def retrain_model_nnunet(
     env_vars = ("nnUNet_raw", "nnUNet_preprocessed", "nnUNet_results")
     missing = [v for v in env_vars if v not in os.environ]
     if missing:
-        raise RuntimeError(f"Set the environment variables {', '.join(missing)}. See doc/2d_mouse.md.")
+        raise RuntimeError(f"Set the environment variables {', '.join(missing)}. See doc/mouse.md.")
     raw, preprocessed, results = (os.environ[v] for v in env_vars)
 
     prefix = f"Dataset{int(dataset_id):03d}_"

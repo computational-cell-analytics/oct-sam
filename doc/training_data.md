@@ -120,7 +120,7 @@ It also stops if an output H5 file exists and holds other datasets than `image` 
 ## Data conversion
 
 - For nnU-Net, see [Convert the data](nnunet_training.md#convert-the-data).
-- For OCT-SAM, see [Prepare the data](oct-sam_training.md#prepare-the-data).
+- For OCT-SAM, see [Prepare the data](oct_sam_training.md#prepare-the-data).
 
 ## Train and validation splits
 

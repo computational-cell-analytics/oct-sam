@@ -27,13 +27,13 @@ nnU-Net needs a second environment. Steps 3 to 5 of [doc/nnunet.md](doc/nnunet.m
 
 Step-by-step guides:
 - [doc/nnunet.md](doc/nnunet.md): Install nnU-Net, segment a B-scan with the pre-trained model, and show the result in napari.
-- [doc/oct-sam.md](doc/oct-sam.md): Segment a B-scan with OCT-SAM automatically and correct it interactively in napari.
+- [doc/oct_sam.md](doc/oct_sam.md): Segment a B-scan with OCT-SAM automatically and correct it interactively in napari.
 - [doc/measurement.md](doc/measurement.md): Measure the retinal layers of a segmentation.
-- [doc/2d_mouse.md](doc/2d_mouse.md): Segment the retina of mouse OCT, correct the segmentation and retrain the model.
+- [doc/mouse.md](doc/mouse.md): Segment the retina of mouse OCT, correct the segmentation and retrain the model.
 
 Background:
 - [doc/training_data.md](doc/training_data.md): The training datasets.
-- [doc/nnunet_training.md](doc/nnunet_training.md) and [doc/oct-sam_training.md](doc/oct-sam_training.md): The training of the models.
+- [doc/nnunet_training.md](doc/nnunet_training.md) and [doc/oct_sam_training.md](doc/oct_sam_training.md): The training of the models.
 - [doc/development.md](doc/development.md): Tests, package layout, data flow and file conventions.
 
 # Input data
@@ -67,13 +67,13 @@ The installation adds these commands. Each command shows its options with `--hel
 | Command | Purpose | Guide |
 |---|---|---|
 | `oct_tools.apply_nnunet` | Segment a TIF, H5 or VOL file, or a folder of these files, with nnU-Net. | [nnunet.md](doc/nnunet.md) |
-| `oct_tools.retrain_nnunet` | Fine-tune an nnU-Net model on corrected labels. | [2d_mouse.md](doc/2d_mouse.md#retraining-on-annotations) |
-| `oct_tools.interactive` | Segment a B-scan with OCT-SAM, correct it and measure it in napari. | [oct-sam.md](doc/oct-sam.md) |
-| `oct_tools.apply_sam` | Segment TIF, H5 or VOL files with OCT-SAM without napari. | [oct-sam.md](doc/oct-sam.md#batch-segmentation) |
+| `oct_tools.retrain_nnunet` | Fine-tune an nnU-Net model on corrected labels. | [mouse.md](doc/mouse.md#retraining-on-annotations) |
+| `oct_tools.interactive` | Segment a B-scan with OCT-SAM, correct it and measure it in napari. | [oct_sam.md](doc/oct_sam.md) |
+| `oct_tools.apply_sam` | Segment TIF, H5 or VOL files with OCT-SAM without napari. | [oct_sam.md](doc/oct_sam.md#batch-segmentation) |
 | `oct_tools.open_labels` | Show segmentations in napari with the layer colors. | [nnunet.md](doc/nnunet.md#7-show-the-result-in-napari) |
 | `oct_tools.measure` | Measure a B-scan and its segmentation in napari. | [measurement.md](doc/measurement.md) |
 | `oct_tools.metrics` | Measure a segmentation without napari. Write a TSV or XLSX file. | [measurement.md](doc/measurement.md#calculate-metrics-without-napari) |
-| `oct_tools.measure_binary` | Measure the retina thickness of binary segmentations. Write an XLSX file. | [2d_mouse.md](doc/2d_mouse.md#7-measure-the-retinal-thickness) |
+| `oct_tools.measure_binary` | Measure the retina thickness of binary segmentations. Write an XLSX file. | [mouse.md](doc/mouse.md#7-measure-the-retinal-thickness) |
 | `oct_tools.export_annotations` | Export a B-scan and its segmentation as an ImageJ TIF or an RGB overlay. | [measurement.md](doc/measurement.md#share-annotations-without-napari) |
 | `oct_tools.convert_vol` | Convert Heidelberg Heyex VOL files into TIF stacks. | [Input data](#input-data) |
 | `oct_tools.eval_segmentation` | Compare segmentations with labels: precision, recall, F1 score, Dice. | [measurement.md](doc/measurement.md#compare-segmentations-with-labels) |
@@ -82,9 +82,9 @@ The installation adds these commands. Each command shows its options with `--hel
 
 | Model | Output | Download | Guide |
 |---|---|---|---|
-| OCT-SAM `oct-sam-V1` | 7 layers, interactive correction | [ownCloud](https://owncloud.gwdg.de/index.php/s/12FhJAc8XTNzHLA) | [oct-sam.md](doc/oct-sam.md) |
+| OCT-SAM `oct-sam-V1` | 7 layers, interactive correction | [ownCloud](https://owncloud.gwdg.de/index.php/s/12FhJAc8XTNzHLA) | [oct_sam.md](doc/oct_sam.md) |
 | nnU-Net `Dataset001_OCT-2d` | 7 layers | [ownCloud](https://owncloud.gwdg.de/index.php/s/ffZ4MvFWt8E5jpv) | [nnunet.md](doc/nnunet.md) |
-| nnU-Net `Dataset013_OCT-2d-binary` | Retina as one label, for mouse OCT | [ownCloud](https://owncloud.gwdg.de/index.php/s/ogQJT7n8rSRFbhr) | [2d_mouse.md](doc/2d_mouse.md) |
+| nnU-Net `Dataset013_OCT-2d-binary` | Retina as one label, for mouse OCT | [ownCloud](https://owncloud.gwdg.de/index.php/s/ogQJT7n8rSRFbhr) | [mouse.md](doc/mouse.md) |
 
 - OCT-SAM is a fine-tuned [MedicoSAM](https://doi.org/10.1109/TMI.2025.3644811) model. MedicoSAM is based on [µSAM](https://doi.org/10.1038/s41592-024-02580-4) (Segment Anything for Microscopy).
 - [nnU-Net](https://doi.org/10.1038/s41592-020-01008-z) is an open-source network for semantic segmentation in medical imaging. It is the baseline.

@@ -4,8 +4,8 @@ This guide opens a B-scan and its segmentation in napari.
 Then it measures the central foveal thickness (CFT), the layer thicknesses at a reference point, the ETDRS-like areas, and manual distances.
 
 You need:
-- The `oct-sam` environment. See step 2 of [nnunet.md](nnunet.md) or [oct-sam.md](oct-sam.md).
-- A B-scan and its segmentation, for example from step 6 of [nnunet.md](nnunet.md) or step 6 of [oct-sam.md](oct-sam.md).
+- The `oct-sam` environment. See step 2 of [nnunet.md](nnunet.md) or [oct_sam.md](oct_sam.md).
+- A B-scan and its segmentation, for example from step 6 of [nnunet.md](nnunet.md) or step 6 of [oct_sam.md](oct_sam.md).
 
 Run the commands in the folder `oct-sam`, with the `oct-sam` environment active.
 
@@ -29,7 +29,7 @@ oct_tools.measure -i data/bscan.tif -s data/bscan_nnunet.tif -o data/measurement
 - The layer list on the left shows the layers `Image`, `Segmentation`, `fovea reference point` (white), `thickness reference point` (blue) and `Lines`.
 - The right side shows the widgets **Measurement Table**, **Line Length Measurer** and **Label Color Map**.
 
-The window of `oct_tools.interactive` (see [oct-sam.md](oct-sam.md)) has the same widgets and reference points.
+The window of `oct_tools.interactive` (see [oct_sam.md](oct_sam.md)) has the same widgets and reference points.
 
 ## 2. Measure the central foveal thickness and ETDRS-like areas
 

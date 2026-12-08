@@ -4,7 +4,7 @@ This guide installs OCT-SAM and downloads the trained model.
 Then it segments one B-scan automatically, corrects the segmentation interactively in napari, and shows the result.
 
 OCT-SAM is a fine-tuned [MedicoSAM](https://doi.org/10.1109/TMI.2025.3644811) model.
-For its training, see [oct-sam_training.md](oct-sam_training.md).
+For its training, see [oct_sam_training.md](oct_sam_training.md).
 
 You need:
 - Linux, macOS or Windows (WSL) with a terminal.

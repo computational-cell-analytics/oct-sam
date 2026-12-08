@@ -20,7 +20,7 @@ The networks were trained in three stages:
 | `Dataset005_OCT-2d-public-pretrain` | HCMS and Duke DME | Stage 1 |
 | `Dataset006_OCT-2d-finetune-all` | 005, fine-tuned on all UMG-RP B-scans (179 for training, 45 for validation) | Stage 3 |
 | `Dataset007_OCT-2d-finetune-n100` ... `Dataset012_OCT-2d-finetune-n001` | 005, fine-tuned on 100, 50, 25, 10, 5 and 1 UMG-RP B-scans | Stage 3 |
-| `Dataset013_OCT-2d-binary` | HCMS, Duke DME and UMG-RP, with one label for the retina | For mouse OCT. See [2d_mouse.md](2d_mouse.md). |
+| `Dataset013_OCT-2d-binary` | HCMS, Duke DME and UMG-RP, with one label for the retina | For mouse OCT. See [mouse.md](mouse.md). |
 
 ## Accuracy
 
@@ -136,7 +136,7 @@ oct_tools.retrain_nnunet -i <h5_dir> -l <h5_dir> -p 001 -d 014
 - The command does not check which layer an ID marks. Each ID must mark the same layer as in the pretrained model: 1 RNFL, 2 GCIPL, 3 INL, 4 OPL, 5 ONL, 6 EZ, 7 RPE.
 - A raw SAM segmentation has arbitrary IDs. Assign the layer IDs first with the post-processing step `assign_layer_id`.
 
-[2d_mouse.md](2d_mouse.md#retraining-on-annotations) describes the requirements, shorter training with `-tr`, the application of the retrained model, and the annotation loop.
+[mouse.md](mouse.md#retraining-on-annotations) describes the requirements, shorter training with `-tr`, the application of the retrained model, and the annotation loop.
 
 ## Run nnU-Net directly
 
