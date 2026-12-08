@@ -161,7 +161,7 @@ class LineLengthTableWidget(QWidget):
         total_lines = len(results)
         total_length_um = df["Length (µm)"].astype(float).sum()
         napari.utils.notifications.show_info(
-            f"Found {total_lines} line(s). Length of last line: {total_length_um:.2f} µm."
+            f"Found {total_lines} line(s). Total length: {total_length_um:.2f} µm."
         )
 
         # Render table as PNG
