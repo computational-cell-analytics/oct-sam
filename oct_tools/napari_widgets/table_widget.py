@@ -16,7 +16,7 @@ from oct_tools.napari_widgets.utils import read_measurement_inputs
 
 def df_to_png_bytes(df: pd.DataFrame, *, dpi: int = 200, fontsize: int = 10) -> bytes:
     """Render a pandas dataframe as a PNG (in-memory)."""
-    # Heuristic sizing: scale with rows/cols so it stays readable.
+    # Heuristic sizing: scale with rows and columns, so the table stays readable.
     nrows, ncols = df.shape
     fig_w = max(4.0, 1.4 * ncols)
     fig_h = max(1.5, 0.35 * (nrows + 1))
@@ -24,7 +24,7 @@ def df_to_png_bytes(df: pd.DataFrame, *, dpi: int = 200, fontsize: int = 10) -> 
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))
     ax.axis("off")
 
-    # Convert to strings for stable display (esp. floats)
+    # Convert to strings for a stable display of floats
     cell_text = df.astype(str).values.tolist()
     col_labels = list(df.columns.astype(str))
 
@@ -48,10 +48,10 @@ def df_to_png_bytes(df: pd.DataFrame, *, dpi: int = 200, fontsize: int = 10) -> 
 
 
 class MeasurementTableWidget(QWidget):
-    """
-    A QWidget that hosts a magicgui function + an image preview below it.
-    Provide your measurement function via `measure_fn`. If `save_fn` is given, every measurement
-    is also written to disk, so that pressing "Measure" is enough to record a result.
+    """A QWidget with a magicgui "Measure" button and a table preview below it.
+
+    `measure_fn` measures the segmentation. If `save_fn` is given, every measurement is also
+    written to disk, so that pressing "Measure" is enough to record a result.
     """
 
     def __init__(self, viewer: napari.Viewer, measure_fn, extra_measurement_information=False,
@@ -90,8 +90,7 @@ class MeasurementTableWidget(QWidget):
             else:
                 extra_measurement_information = self._more_info
 
-            # ---- your existing measurement logic call ----
-            # Must return a pandas.DataFrame.
+            # `measure_fn` returns the measurement DataFrame, the ETDRS-like mask and the notification text.
             df, etdrs_mask, notification_str = self._measure_fn(
                 labels, fovea_point=fovea_point, reference_point=ref_point,
                 extra_information=extra_measurement_information,
@@ -100,11 +99,11 @@ class MeasurementTableWidget(QWidget):
                 self._save_fn(df)
             df = df.round(2)
 
-            # present optional ETDRS sections (central, inner ring, outer ring)
+            # Show the optional ETDRS-like areas (central, inner ring, outer ring)
             if etdrs_mask is not None:
                 self._viewer.add_labels(etdrs_mask)
 
-            # output central foveal thickness or additional notification strings
+            # Show the central foveal thickness or another notification
             if notification_str is not None:
                 napari.utils.notifications.show_info(notification_str)
 

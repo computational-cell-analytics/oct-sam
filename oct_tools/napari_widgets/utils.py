@@ -11,7 +11,7 @@ from oct_tools.layer_information import identify_layers_naively
 
 MEASUREMENT_FILE = "measurements.xlsx"
 
-# Column names carry the position they were measured at, e.g. "CFT@103px[µm]". The position is
+# Column names carry the x position (column) they were measured at, e.g. "CFT@103px[µm]". The position is
 # split off into its own column so that a whole session shares one set of column names.
 _POSITION_COLUMN = re.compile(r"^(?P<name>.+)@(?P<position>[0-9.]+)px(?P<unit>\[.*\])$")
 _POSITION_COLUMNS = {"CFT": "fovea_x", "CFT_total": "fovea_x", "thickness": "ref_x"}
@@ -29,7 +29,7 @@ def _measure(segmentation, fovea_point=None, reference_point=None, extra_informa
         extra_information=extra_information,
     )
     etdrs_mask, notification_str = get_etdrs_mask(segmentation, fovea_point=fovea_point)
-    # Reorder the columns so that the layer name is the second column.
+    # Reorder the columns so that the layer name is the first column and the label ID the second.
     cols = measurements.columns.values.tolist()
     new_col_order = cols[-1:] + cols[:1] + cols[1:-1]
     measurements = measurements[new_col_order]
@@ -39,14 +39,14 @@ def _measure(segmentation, fovea_point=None, reference_point=None, extra_informa
 
 
 def _first_point(viewer: napari.Viewer, layer_name: str) -> Optional[Tuple[float]]:
-    """Return the first point of a napari point layer.
+    """Return the first point of a napari Points layer.
 
-    A missing or empty layer is not an error. It means that the caller skips the columns which
+    A missing or empty layer is not an error. The caller then skips the columns that
     depend on that point.
 
     Args:
-        viewer: Napari viewer.
-        layer_name: Name of the point layer.
+        viewer: napari viewer.
+        layer_name: Name of the Points layer.
 
     Returns:
         The first point as (row, column), or None.
@@ -66,13 +66,13 @@ def read_measurement_inputs(
     fovea_layer: str = "fovea reference point",
     ref_layer: str = "thickness reference point",
 ):
-    """Read the segmentation and the two reference points from the viewer.
+    """Read the segmentation, the fovea point and the reference point from the viewer.
 
     Args:
-        viewer: Napari viewer.
-        segmentation_layer_name: Name of layer in which the segmentation is located.
-        fovea_layer: Name of the point layer holding the foveal reference point.
-        ref_layer: Name of the point layer holding the thickness reference point.
+        viewer: napari viewer.
+        segmentation_layer_name: Name of the Labels layer with the segmentation.
+        fovea_layer: Name of the Points layer with the fovea point.
+        ref_layer: Name of the Points layer with the reference point.
 
     Returns:
         (segmentation, fovea_point, reference_point). The segmentation is None if its layer is
@@ -86,7 +86,7 @@ def read_measurement_inputs(
 
 
 def _split_positions(measurements: pd.DataFrame) -> pd.DataFrame:
-    """Move the measurement position out of the column names into its own column."""
+    """Move the x position (column) out of the column names into its own column."""
     positions = {}
     renamed = {}
     for column in measurements.columns:
@@ -108,10 +108,10 @@ def append_measurements(
     source_name: str,
     slice_index: Union[int, Callable[[], int]] = 0,
 ):
-    """Append one measurement table to the workbook in an output folder.
+    """Append one measurement table to the XLSX file in an output folder.
 
     All measurements of a session accumulate in a single file. Every row records the source file,
-    the B-scan index and the positions the measurement was taken at.
+    the B-scan index and the x positions (columns) of the measurement.
 
     Args:
         measurements: Measurement table for one B-scan.

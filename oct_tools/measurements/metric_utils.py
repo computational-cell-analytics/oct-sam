@@ -12,8 +12,8 @@ from skimage.morphology import skeletonize
 
 from oct_tools.data.data_reader import SEGMENTATION_KEYS, read_bscan
 
-# This is the information about the voxel / pixel size extracted from the VOL header of one
-# tomogram (see oct_tools.data.heyex_vol.read_vol_header). The unit is micrometer. This has to be double checked!
+# Voxel size (z, y, x) in um from the header of one VOL file (see oct_tools.data.heyex_vol.read_vol_header).
+# This has to be double checked!
 VOXEL_SIZE = (121.41720950603485, 3.87166976, 5.8814)
 
 
@@ -21,14 +21,14 @@ def _compute_thickness_per_column(
     mask: np.ndarray,
     spacing: Tuple[float],
 ) -> List[float]:
-    """Compute thickness values per column for binary mask.
+    """Compute the thickness in each column of a binary mask.
 
     Args:
-        mask: Binary segmentation mask.
-        spacing: Pixel spacing.
+        mask: Binary mask.
+        spacing: Pixel size (axial, lateral) in um.
 
     Returns:
-        List of thicknesses per column. Only shows values if segmentation mask is present in a column.
+        Thickness of each column in um. A column without mask has the thickness 0.
     """
     height, width = mask.shape
     thicknesses = []
@@ -46,15 +46,15 @@ def _thickness_at_reference(
     reference_position: float,
     spacing: Tuple[float],
 ) -> float:
-    """Calculate thickness of binary mask at reference point.
+    """Calculate the thickness of a binary mask at the reference point.
 
     Args:
-        mask: Binary segmentation mask.
-        reference_point: Reference position of horizontal axis.
-        spacing: Spacing between pixels.
+        mask: Binary mask.
+        reference_position: x position (column) of the reference point.
+        spacing: Pixel size (axial, lateral) in um.
 
     Returns:
-        Thickness in physical values [µm].
+        Thickness in um.
     """
     col = mask[:, round(reference_position)]
     seg_mask = (col == 1)
@@ -69,16 +69,16 @@ def _span_at_reference(
     """Calculate the distance from the topmost to the bottommost labeled pixel in one column.
 
     This is the clinical definition of the central foveal thickness: from the upper boundary of
-    the RNFL to the lower boundary of the RPE. Unlike the sum of the single layer thicknesses, it
-    includes unlabeled gaps between the layers.
+    the RNFL to the lower boundary of the RPE. Unlike the sum of the thicknesses of the single
+    retinal layers, it includes unlabeled gaps between the layers.
 
     Args:
-        segmentation: Segmentation with all layers.
-        reference_position: Reference position of horizontal axis.
-        spacing: Spacing between pixels.
+        segmentation: Segmentation with all retinal layers.
+        reference_position: x position (column) of the reference point.
+        spacing: Pixel size (axial, lateral) in um.
 
     Returns:
-        Thickness in physical values [µm].
+        Thickness in um.
     """
     rows = np.flatnonzero(segmentation[:, round(reference_position)])
     if rows.size == 0:
@@ -87,7 +87,7 @@ def _span_at_reference(
 
 
 def _check_point_inside(point: Tuple[float], segmentation: np.ndarray, name: str):
-    """Raise if a reference position lies outside the segmentation.
+    """Raise if a point lies outside the segmentation.
 
     Args:
         point: Point as (row, column). Only the column is used for measuring.
@@ -108,20 +108,20 @@ def _get_etdrs_grid_single(
     min_dist: int = 0,
     max_dist: int = 1,
 ) -> float:
-    """Calculate area of the circular mapping of a 2D ETDRS grid for a binary mask.
-    The position of the fovea is given as the reference poisition on the horizontal axis.
-    The sections of the ETDRS grid are calculated as the segments between
-    the minimal and maximal distances in relation to the reference point.
+    """Calculate the area of one ETDRS-like area of a binary mask.
+
+    The area is the part of the mask in the columns between the minimum and maximum distance
+    from the fovea point.
 
     Args:
         mask: Binary mask.
-        reference_position: Position of the fovea on the horizontal axis.
-        spacing: Pixel spacing of the 2D B-scan.
-        min_dist: Distance to fovea position of inner limit of ETDRS area.
-        max_dist: Distance to fovea position of outer limit of ETDRS area.
+        reference_position: x position (column) of the fovea point.
+        spacing: Pixel size (axial, lateral) in um.
+        min_dist: Distance of the inner limit from the fovea point, in um.
+        max_dist: Distance of the outer limit from the fovea point, in um.
 
     Returns:
-        Area of section in µm².
+        Tuple of the area in um^2 and the mask of the columns in the area.
     """
     central_y = round(reference_position)
     lower_limit = 0
@@ -141,7 +141,7 @@ def _get_etdrs_grid_single(
     num_cols = mask.shape[1]
     col_mask = np.zeros(num_cols, dtype=bool)
 
-    # Set the specified row indices to True, if they are within bounds
+    # Set the specified column indices to True, if they are within bounds
     for idx in col:
         if 0 <= idx < num_cols:
             col_mask[idx] = True
@@ -155,15 +155,15 @@ def _get_etdrs_grid_single(
 
 
 def _get_etdrs_grid_all(mask, reference_point, spacing):
-    """Get areas of central etdrs grid for binary mask.
+    """Get the areas and masks of the central, inner and outer ETDRS-like area of a binary mask.
     """
     # central: 0-0.5 mm
     area_c, mask_c = _get_etdrs_grid_single(mask, reference_point[1], spacing, 0, 500)
 
-    # inner ring: 0.5 - 1.5 mm
+    # inner ring: 0.5-1.5 mm
     area_i, mask_i = _get_etdrs_grid_single(mask, reference_point[1], spacing, 500, 1500)
 
-    # outer ring: 1.5 - 3 mm
+    # outer ring: 1.5-3 mm
     area_o, mask_o = _get_etdrs_grid_single(mask, reference_point[1], spacing, 1500, 3000)
     return area_c, area_i, area_o, mask_c, mask_i, mask_o
 
@@ -175,7 +175,7 @@ def _skel_coords(skel: np.ndarray) -> np.ndarray:
 
 def _build_skeleton_graph(coords: np.ndarray, pixel_spacing):
     """
-    Build an 8-neighborhood graph on skeleton pixels with physical edge weights.
+    Build an 8-neighborhood graph on skeleton pixels with edge weights in um.
     """
     sy, sx = pixel_spacing
     index_of = {tuple(p): i for i, p in enumerate(map(tuple, coords))}
@@ -263,26 +263,28 @@ def get_etdrs_mask(
     spacing: Optional[Tuple[float]] = None,
     fovea_point: Optional[Tuple[float]] = None,
 ) -> Tuple[Optional[np.ndarray], Optional[str]]:
-    """Obtain a mask which visualizes the sections of the central ETDRS
-    (Early Treatment Diabetic Retinopathy Study) grid of the OCT diagram.
+    """Obtain a mask of the ETDRS-like areas around the fovea point.
+
+    ETDRS is the Early Treatment Diabetic Retinopathy Study.
 
     Args:
-        segmentation: Segmentation mask.
-        spacing: Voxel size.
-        fovea_point: Foveal reference point for the calculation of the ETDRS areas.
+        segmentation: Segmentation of one B-scan.
+        spacing: Pixel size (axial, lateral) in um. Default: VOXEL_SIZE[1:].
+        fovea_point: Fovea point (y, x). Only x is used.
 
     Returns:
-        Mask showing the different sections of the ETDRS grid.
-        Notification showing the central fovea thickness.
+        Mask with the values 1 (central area), 2 (inner ring) and 3 (outer ring).
+        Notification with the central foveal thickness.
+        Both are None if there is no fovea point.
     """
     if fovea_point is None:
         return None, None
 
     if spacing is None:
-        spacing = VOXEL_SIZE[1:]  # Get the pixel spacing in micrometer.
+        spacing = VOXEL_SIZE[1:]  # Pixel size (axial, lateral) in um.
 
     unit = "µm"
-    # calculate overlay for ETDRS area
+    # Calculate the overlay of the ETDRS-like areas
     mask = (segmentation != 0)
     area_c, area_i, area_o, mask_c, mask_i, mask_o = _get_etdrs_grid_all(mask, fovea_point, spacing)
     etdrs_mask = mask_c + 2 * mask_i + 3 * mask_o
@@ -300,21 +302,21 @@ def run_measurement(
     fovea_point: Optional[Tuple[float]] = None,
     reference_point: Optional[Tuple[float]] = None,
 ) -> pd.DataFrame:
-    """Calculate measurements for OCT tailored metrics.
+    """Measure the retinal layers of one segmented B-scan.
 
     Args:
-        segmentation: 2D OCT segmentation.
-        spacing: Voxel size.
-        extra_information: Add additional information about layer length, max, min, and mean thickness.
-        extra_columns: Additional columns to store with the dataset.
-        fovea_point: Foveal reference point for the calculation of the ETDRS areas.
-        reference_point: Reference point for calculating the thickness of every slice.
+        segmentation: Segmentation of one B-scan.
+        spacing: Pixel size (axial, lateral) in um. Default: VOXEL_SIZE[1:].
+        extra_information: Add the length and the maximum, minimum, mean and standard deviation of the thickness.
+        extra_columns: Additional columns. They are merged on the column label_id.
+        fovea_point: Fovea point (y, x) for the central foveal thickness and the ETDRS-like areas.
+        reference_point: Reference point (y, x) for the thickness of every retinal layer.
 
     Returns:
-        Measurement values as dataframe.
+        One row for each label ID as a dataframe.
     """
     if spacing is None:
-        spacing = VOXEL_SIZE[1:]  # Get the pixel spacing in micrometer.
+        spacing = VOXEL_SIZE[1:]  # Pixel size (axial, lateral) in um.
 
     unit = "µm"
     unit_area = "mm"
@@ -344,7 +346,7 @@ def run_measurement(
         measurement[f"inner_ring[{unit_area}²]"] = []
         measurement[f"outer_ring[{unit_area}²]"] = []
 
-    # The span across all layers does not depend on the label, so compute it once.
+    # The span across all retinal layers does not depend on the label ID, so compute it once.
     total_central_thickness = None if fovea_point is None else _span_at_reference(
         segmentation, fovea_point[1], spacing
     )
@@ -361,8 +363,7 @@ def run_measurement(
             length = _compute_length(mask, spacing)
             measurement[f"length[{unit}]"].append(length)
 
-            # Compute the layer thickness by distance from upper to lower boundary.
-            # This computes the thickness across each point for both the upper and lower boundary.
+            # Compute the thickness of each column as the number of labeled pixels times the axial pixel size.
             thickness = _compute_thickness_per_column(mask_all, spacing)
             measurement[f"max_thickness[{unit}]"].append(max(thickness))
             measurement[f"min_thickness[{unit}]"].append(min(thickness))
@@ -398,18 +399,23 @@ def calculate_metrics(
     etdrs_grid: Optional[str] = None,
     slice_index: Optional[int] = None,
 ):
-    """Calculate metrics for semgentation/label data.
+    """Measure a segmentation without napari.
 
     Args:
-        input_path: File path to a segmentation in TIF or H5 format.
-        output_path: File path to save metrics as table in TSV format.
+        input_path: Segmentation file in TIF or H5 format.
+        output_path: TSV or XLSX file for the table. The extension sets the format.
+            If it is None, the function prints the table.
+        voxel_size: Pixel size (axial, lateral) in um. A single value is used for both axes.
+        fovea_position: x position (column) of the fovea point.
+        reference_position: x position (column) of the reference point.
+        etdrs_grid: TIF file for the mask of the ETDRS-like areas. It needs a fovea point.
         slice_index: Index of the B-scan in a stack. A file with a single B-scan ignores it.
     """
     seg = read_bscan(input_path, slice_index, SEGMENTATION_KEYS)
 
     if len(voxel_size) == 1:
         voxel_size = voxel_size * 2
-    # The order is (vertical, horizontal), matching VOXEL_SIZE[1:] and the spacing that
+    # The order is (axial, lateral), matching VOXEL_SIZE[1:] and the spacing that
     # run_measurement expects. Do not reverse it: spacing[0] scales the layer thickness.
     voxel_size = np.array(voxel_size)
 
@@ -428,7 +434,7 @@ def calculate_metrics(
     )
     if etdrs_grid is not None:
         if fovea_point is None:
-            raise ValueError("You have to provide the foveal point to export an ETDRS grid.")
+            raise ValueError("Give the fovea point (--fovea) to export the ETDRS-like grid.")
         etdrs_mask, notification_str = get_etdrs_mask(seg, spacing=voxel_size, fovea_point=fovea_point)
         print(notification_str)
         imageio.imwrite(etdrs_grid, etdrs_mask)
@@ -443,17 +449,17 @@ def calculate_metrics(
 
 
 def binary_thickness(segmentation: np.ndarray, axial_size: float = VOXEL_SIZE[1]) -> dict:
-    """Calculate the thickness statistics of a binary retina segmentation.
+    """Calculate the thickness statistics of a binary segmentation of the retinal band.
 
     The thickness of a column is its number of retina pixels times the axial pixel size.
     Columns without retina lie outside the retina and are not used.
 
     Args:
-        segmentation: 2D segmentation. Every value above 0 is retina.
-        axial_size: Axial pixel size in µm.
+        segmentation: Segmentation of one B-scan. Every value above 0 is retina.
+        axial_size: Axial pixel size in um.
 
     Returns:
-        Mean, standard deviation, median, minimum and maximum thickness in µm.
+        Mean, standard deviation, median, minimum and maximum retinal thickness in um.
         An empty dictionary if the segmentation has no retina.
     """
     thickness = np.count_nonzero(segmentation, axis=0) * axial_size
@@ -474,7 +480,7 @@ def _pair_files(image_path: str, label_path: str) -> List[Tuple[str, str]]:
         return [(image_path, label_path)]
     if not (os.path.isdir(image_path) and os.path.isdir(label_path)):
         raise ValueError(
-            f"Give an image file and a label file, or an image directory and a label directory: "
+            f"Give a B-scan file and a label file, or a B-scan folder and a label folder: "
             f"{image_path}, {label_path}"
         )
 
@@ -495,7 +501,7 @@ def _pair_files(image_path: str, label_path: str) -> List[Tuple[str, str]]:
         raise ValueError(f"No TIF labels in {label_path}.")
     unlabeled = images.keys() - labels.keys()
     if unlabeled:
-        print(f"Skipping {len(unlabeled)} images without a label: {sorted(unlabeled)}")
+        print(f"Skipping {len(unlabeled)} B-scans without a label: {sorted(unlabeled)}")
     return [(images[name], labels[name]) for name in sorted(labels)]
 
 
@@ -505,16 +511,16 @@ def measure_binary_thickness(
     output_path: str,
     axial_size: float = VOXEL_SIZE[1],
 ):
-    """Measure the retina thickness of 2D B-scans and write one row per B-scan to an Excel workbook.
+    """Measure the retinal thickness of 2D B-scans and write one row for each B-scan to an XLSX file.
 
-    An existing workbook is updated: the row of a measured image replaces the row with the same
+    An existing XLSX file is updated: the row of a measured B-scan replaces the row with the same
     file name. All other rows and columns stay.
 
     Args:
-        image_path: Image TIF, or directory of image TIFs.
-        label_path: Binary label TIF, or directory of label TIFs with the file names of the images.
-        output_path: Excel workbook (.xlsx).
-        axial_size: Axial pixel size in µm.
+        image_path: TIF file with a B-scan, or a folder of these files.
+        label_path: Binary label TIF file, or a folder of label TIF files with the file names of the B-scans.
+        output_path: XLSX file.
+        axial_size: Axial pixel size in um.
     """
     if not output_path.endswith(".xlsx"):
         raise ValueError(f"The output must be an .xlsx file: {output_path}")

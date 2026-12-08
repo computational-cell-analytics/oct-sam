@@ -14,7 +14,7 @@ LAYERS = {
     "RPE": "Retinal Pigment Epithelium",
 }
 
-# Number of layers matched to layer order
+# Names of the retinal layers, ordered inner to outer, for each number of segmented layers
 LAYER_NUMBER_DICT = {
     1: ["RPE"],
     2: ["RNFL", "RPE"],
@@ -25,7 +25,7 @@ LAYER_NUMBER_DICT = {
     7: ["RNFL", "GCIPL", "INL", "OPL", "ONL", "EZ", "RPE"],
 }
 
-# Matching of layer and label ID
+# Label ID of each retinal layer
 LAYER_LABEL_DICT = {
     "RNFL": 1,
     "GCIPL": 2,
@@ -54,12 +54,11 @@ def _hex_to_rgba(hex_color: str) -> np.ndarray:
 
 
 def _generate_warning_colors(n: int = 20, seed: int = 42) -> list:
-    """Generate n visually distinct warning colors using golden-ratio hue spacing.
+    """Generate n distinct warning colors with golden-ratio hue spacing.
 
-    Consecutive hues jump by ~222° so the sequence looks random rather than
-    a smooth gradient.  Saturation and value are fixed at 1.0, making every
-    color fully vivid and immediately distinguishable from the more muted
-    layer palettes regardless of hue overlap.
+    Consecutive hues jump by about 222 degrees, so the sequence looks random and not like
+    a smooth gradient. Saturation and value are 1.0. Every color is vivid and differs from
+    the more muted colors of the retinal layers.
     """
     rng = np.random.default_rng(seed)
     golden_ratio_conjugate = 0.6180339887498949
@@ -74,7 +73,7 @@ def _generate_warning_colors(n: int = 20, seed: int = 42) -> list:
 
 _WARNING_COLORS_BRIGHT = _generate_warning_colors(20)
 
-# Fixed colors for the 7 retinal layers (label IDs 1–7), inner → outer retina.
+# Fixed colors for the 7 retinal layers (label IDs 1-7), inner to outer retina.
 LAYER_COLORS = {
     None: np.zeros(4),                   # transparent
     0: np.zeros(4),                   # background
@@ -101,20 +100,19 @@ LAYER_COLORS_CUSTOM = {
 
 
 def get_layer_colormap(style: str = "default"):
-    """Return a colormap for the 7 retinal layer label IDs.
+    """Return a colormap for the label IDs of the 7 retinal layers.
 
     Args:
         style: Color style to apply.
 
-            * ``"default"`` — fixed project colors for IDs 1–7, bright warning
-              colors for IDs 8–255.
-            * ``"custom"`` — alternative palette for IDs 1–7, same warning
-              colors for IDs 8–255.
-            * ``"check"`` — all IDs 1–7 green, all other IDs red; useful for
-              a quick visual validation that every pixel has been assigned a
-              valid layer label.
-            * ``"random"`` — leaves coloring to napari; returns ``None`` so
-              callers skip setting the colormap.
+            * ``"default"``: fixed project colors for label IDs 1-7, bright warning
+              colors for label IDs 8-255.
+            * ``"custom"``: alternative palette for label IDs 1-7, same warning
+              colors for label IDs 8-255.
+            * ``"check"``: all label IDs 1-7 green, all other label IDs red. Use it
+              to check that every pixel has a valid label ID.
+            * ``"random"``: napari sets the colors. The function returns ``None``, so
+              callers do not set the colormap.
 
     Returns:
         A ``DirectLabelColormap`` instance, or ``None`` for ``"random"``.
@@ -138,17 +136,17 @@ def get_layer_colormap(style: str = "default"):
 
 
 def find_layer_order(seg: np.ndarray) -> Optional[List[int]]:
-    """Identify the order of segmentation layers.
+    """Identify the order of the retinal layers in a segmentation.
 
-    The function checks every column of the image if it contains all layers.
-    If such a column is found, the order (from top to bottom) of the segmentation IDs is returned.
-    If no column contains all layers, the IDs are ordered by the median row of their pixels.
+    The function checks the columns of the B-scan for one that contains all label IDs.
+    If it finds such a column, it returns the label IDs in the order from top to bottom.
+    If no column contains all label IDs, it orders them by the median row of their pixels.
 
     Args:
-        seg: Segmentation mask.
+        seg: Segmentation of one B-scan.
 
     Returns:
-        Ordered list of segmentation IDs from top to bottom. None for an empty segmentation.
+        Label IDs from top to bottom. None for an empty segmentation.
     """
     unique_ids = np.unique(seg)
     unique_ids = unique_ids[unique_ids != 0]
@@ -163,8 +161,8 @@ def find_layer_order(seg: np.ndarray) -> Optional[List[int]]:
         if all([i in col_ids for i in unique_ids]):
             return col_ids
 
-    # No column crosses every layer. This is the normal case for RP scans, where layers are
-    # interrupted. Order the IDs by the median row of their pixels instead, which keeps the
+    # No column crosses every layer. This is the normal case for RP B-scans, where layers are
+    # interrupted. Order the label IDs by the median row of their pixels instead. This keeps the
     # anatomical top-to-bottom order as long as the layers are stacked.
     rows = np.nonzero(seg)[0]
     values = seg[seg != 0]
@@ -175,16 +173,16 @@ def identify_layers_naively(
     seg: np.ndarray,
     generic_names: bool = True,
 ) -> Optional[dict]:
-    """Match the layer identification to the segmentation.
-
-    If all the segmentation IDs are in the same column, they are ordered from top to bottom.
-    Then, they are matched to labels from the label dictionary.
+    """Name the layers of a segmentation by their order from top to bottom.
 
     Args:
-        seg: The OCT segmentation.
+        seg: Segmentation of one B-scan.
+        generic_names: Use the names "layer_01", "layer_02" and so on. If False, use the retinal layer
+            names for the number of layers in `LAYER_NUMBER_DICT`.
 
     Returns:
-        The label dictionary matching layer identifiers (keys) to segmentation IDs (values).
+        Dictionary from label ID (key) to layer name (value). None if the function finds no layer order
+        or no predefined set of names.
     """
     layer_order = find_layer_order(seg)
     if layer_order is None:

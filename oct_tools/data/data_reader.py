@@ -10,7 +10,7 @@ import tifffile
 from oct_tools.data.heyex_vol import read_heyex_vol
 
 IMAGE_KEYS = ("image",)
-# Inference output first, then the refined and the original manual annotation.
+# Segmentation first, then the refined and the original annotation.
 SEGMENTATION_KEYS = ("segmentation", "seg", "labels/edit_v3", "labels/original")
 
 
@@ -18,9 +18,9 @@ def _read_h5(path: str, keys: Sequence[str]) -> np.ndarray:
     with h5py.File(path, "r") as f:
         key = next((k for k in keys if isinstance(f.get(k), h5py.Dataset)), None)
         if key is None:
-            raise KeyError(f"H5 file {path} must contain one of the datasets {tuple(keys)}.")
+            raise KeyError(f"H5 file {path} must contain one of the keys {tuple(keys)}.")
         if key != keys[0]:
-            print(f"Reading dataset '{key}' from {path}.")
+            print(f"Reading key '{key}' from {path}.")
         return f[key][:]
 
 
@@ -32,7 +32,7 @@ def _read_tif(path: str) -> np.ndarray:
         # A TIF written page by page can store each B-scan as its own series.
         shapes = sorted({s.shape for s in series})
         if len(shapes) > 1:
-            raise ValueError(f"{path} holds {len(series)} images with different shapes {shapes}.")
+            raise ValueError(f"{path} holds {len(series)} B-scans with different shapes {shapes}.")
         return np.stack([s.asarray() for s in series])
 
 
@@ -41,11 +41,11 @@ def read_volume(path: str, keys: Sequence[str] = IMAGE_KEYS) -> np.ndarray:
 
     Args:
         path: TIF file (or any other format that imageio reads), H5 file or VOL file.
-        keys: H5 datasets to try in this order. A nested key such as "labels/edit_v3" is valid.
-            The function prints the dataset that it reads if it is not the first key.
+        keys: H5 keys to try in this order. A nested key such as "labels/edit_v3" is valid.
+            The function prints the key that it reads if it is not the first key.
 
     Returns:
-        Array of shape (z, y, x). A file with a single B-scan gives z = 1. An RGB or RGBA B-scan becomes grayscale.
+        Stack of shape (z, y, x). A file with a single B-scan gives z = 1. An RGB or RGBA B-scan becomes grayscale.
     """
     extension = os.path.splitext(path)[1].lower()
     if extension == ".h5":
@@ -73,7 +73,7 @@ def read_bscan(path: str, z: Optional[int] = None, keys: Sequence[str] = IMAGE_K
     Args:
         path: TIF file (or any other format that imageio reads), H5 file or VOL file.
         z: Index of the B-scan in a stack. A file with a single B-scan ignores it.
-        keys: H5 datasets to try in this order.
+        keys: H5 keys to try in this order.
 
     Returns:
         Array of shape (y, x).
@@ -89,7 +89,7 @@ def read_bscan(path: str, z: Optional[int] = None, keys: Sequence[str] = IMAGE_K
 
 
 def nifti_affine(spacing: Tuple[float, float]) -> np.ndarray:
-    """Return the NIfTI affine of a 2D B-scan with the pixel spacing (y, x)."""
+    """Return the NIfTI affine of a 2D B-scan with the pixel size (y, x)."""
     affine = np.eye(4)
     affine[0, 0], affine[1, 1] = spacing
     return affine

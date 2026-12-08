@@ -1,4 +1,4 @@
-"""Reader for Heidelberg Heyex OCT volumes in VOL format.
+"""Reader for Heidelberg Heyex OCT files in VOL format.
 
 The file layout is a fixed 2048 byte file header, the SLO fundus image, and then one record per
 B-scan. Each record is a B-scan header followed by ``size_x * size_z`` little-endian float32
@@ -21,7 +21,7 @@ _FILE_HEADER_SIZE = 2048
 # Byte offsets of the header fields, taken from the Heyex VOL format description.
 _OFFSET_VERSION = 0
 _OFFSET_SIZES = 12          # size_x, num_bscans, size_z as int32
-_OFFSET_SCALES = 24         # scale_x, distance, scale_z as float64, in millimeter
+_OFFSET_SCALES = 24         # scale_x, distance, scale_z as float64, in mm
 _OFFSET_SLO_SIZES = 48      # size_x_slo, size_y_slo as int32
 _OFFSET_SLO_SCALES = 56     # scale_x_slo, scale_y_slo as float64
 _OFFSET_SCAN_POSITION = 84  # "OD" or "OS"
@@ -29,20 +29,20 @@ _OFFSET_PATTERN = 96        # scan_pattern, bscan_hdr_size as int32
 
 
 def read_vol_header(path: str) -> dict:
-    """Read the file header of a Heyex VOL volume.
+    """Read the file header of a Heyex VOL file.
 
     Args:
-        path: File path to the VOL volume.
+        path: VOL file.
 
     Returns:
-        Header fields. The distances scale_x, scale_z and distance are in millimeter.
+        Header fields. The distances scale_x, scale_z and distance are in mm.
     """
     with open(path, "rb") as f:
         header = f.read(_FILE_HEADER_SIZE)
     if len(header) < _FILE_HEADER_SIZE:
-        raise ValueError(f"{path} is too small to be a VOL volume.")
+        raise ValueError(f"{path} is too small to be a VOL file.")
     if not header.startswith(b"HSF-OCT"):
-        raise ValueError(f"{path} is not a Heyex VOL volume.")
+        raise ValueError(f"{path} is not a Heyex VOL file.")
 
     size_x, num_bscans, size_z = struct.unpack_from("<iii", header, _OFFSET_SIZES)
     scale_x, distance, scale_z = struct.unpack_from("<ddd", header, _OFFSET_SCALES)
@@ -87,13 +87,13 @@ def vol_intensity_transform(data: np.ndarray) -> np.ndarray:
 
 
 def read_heyex_vol(path: str) -> np.ndarray:
-    """Read the B-scans of a Heyex VOL volume.
+    """Read the B-scans of a Heyex VOL file.
 
     Args:
-        path: File path to the VOL volume.
+        path: VOL file.
 
     Returns:
-        The B-scans as uint8 array of shape (num_bscans, size_z, size_x).
+        The B-scans as uint8 stack of shape (num_bscans, size_z, size_x).
     """
     header = read_vol_header(path)
     size_x, size_z = header["size_x"], header["size_z"]
@@ -118,7 +118,7 @@ def read_heyex_vol(path: str) -> np.ndarray:
 
 
 def convert_vol_to_tif(input_path: str, output_path: str) -> None:
-    """Convert Heyex VOL volumes into TIF stacks of shape (num_bscans, size_z, size_x).
+    """Convert Heyex VOL files into TIF stacks of shape (num_bscans, size_z, size_x).
 
     Args:
         input_path: A VOL file, or a folder of VOL files.
@@ -144,5 +144,5 @@ def convert_vol_to_tif(input_path: str, output_path: str) -> None:
         header = read_vol_header(vol_path)
         os.makedirs(os.path.dirname(tif_path) or ".", exist_ok=True)
         imageio.imwrite(tif_path, volume)
-        print(f"{tif_path}: pixel size (vertical, horizontal) = "
-              f"({header['scale_z'] * 1000:.4g}, {header['scale_x'] * 1000:.4g}) micrometer")
+        print(f"{tif_path}: pixel size (axial, lateral) = "
+              f"({header['scale_z'] * 1000:.4g}, {header['scale_x'] * 1000:.4g}) in um")

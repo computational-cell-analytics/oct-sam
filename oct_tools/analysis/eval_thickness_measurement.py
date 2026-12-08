@@ -21,9 +21,9 @@ def eval_excel(
     slices = []
     current_dict = {}
     for _, row in df.iterrows():
-        # identify new patient dataset
+        # New patient
         if isinstance(row["Patient"], str):
-            # skip if first iteration
+            # Skip in the first iteration
             if len(slices) != 0:
                 slices.sort()
                 current_dict["slices"] = slices
@@ -39,16 +39,16 @@ def eval_excel(
             current_dict["patient_id"] = patient_id
             current_dict["meas_year"] = meas_year
             current_dict["eye_id"] = eye_id
-        # new slice
+        # New B-scan
         if isinstance(row["Slice"], str):
             slice_index = row["Slice"].strip().split("z")[1]
             slices.append(int(slice_index))
             current_dict[f"z{slice_index.zfill(2)}"] = {}
-        # new vertical x position
+        # New x position (column)
         if isinstance(row["Verticalx"], str):
             x_pos = row["Verticalx"].strip().split("x")[1]
             current_dict[f"z{slice_index.zfill(2)}"][f"x{x_pos.zfill(4)}"] = {}
-        # read out layer thicknesses
+        # Read the layer thicknesses
         for col in ["CFT", "RNFL", "GCIPL", "INL", "OPL", "ONL", "EZ", "RPE"]:
             if isinstance(row[col], float) and not np.isnan(row[col]):
                 current_dict[f"z{slice_index.zfill(2)}"][f"x{x_pos.zfill(4)}"][col] = row[col]
@@ -68,7 +68,7 @@ def get_thickness_dict_for_x(arr, x_pos, spacing, layer_mapping=LAYER_MAPPING):
     for prop in props:
         mask_all = (arr == prop.label)
         if prop.label not in layer_mapping.keys():
-            raise ValueError(f"Unknown segmentation label {prop.label}.")
+            raise ValueError(f"Unknown label ID {prop.label}.")
 
         thickness = _thickness_at_reference(mask_all, x_pos, spacing)
         thickness_dict[layer_mapping[prop.label]] = thickness
@@ -103,14 +103,14 @@ def eval_thickness_nnunet_single(
         data_hdr = nib_data.header
         voxel_size = (data_hdr["srow_x"][0], data_hdr["srow_y"][1])
 
-    # initialize new evaluation dictionary
+    # Initialize a new evaluation dictionary
     if eval_dict is None:
         eval_dict = init_eval_dict(layers)
 
     for key, items in slice_dict.items():
         x_pos = int(key[1:])
         thickness_dict = get_thickness_dict_for_x(arr, x_pos=x_pos, spacing=voxel_size)
-        # exclude central fovea thickness (CFT)
+        # Exclude the central foveal thickness (CFT)
         ref_layers = [ref for ref in list(items.keys()) if ref in layers]
         nnunet_layers = list(thickness_dict.keys())
 
@@ -140,13 +140,14 @@ def eval_thickness_nnunet_multi(
     layers: List[str] = [items for _, items in LAYER_MAPPING.items()],
     round_decimal: Optional[int] = 3,
 ):
-    """Evaluate nnU-Net segmentation by calculating the error in comparison to manual determined thicknesses.
+    """Evaluate nnU-Net segmentations by their error in comparison to manual thickness measurements.
 
     Args:
-        measurement_json: JSON dictionary featuring layer thicknesses for x-positions of different datasets.
-        nnunet_inference_dir: Directory containing the segmentation of single test images.
-        out_path: Output path for JSON dictionary with error values.
-        layers: List of layers.
+        measurement_json: JSON file with the manual layer thicknesses at the x positions (columns) of each B-scan.
+        nnunet_inference_dir: Folder with the NIfTI segmentation of each B-scan.
+        out_path: Output JSON file with the error values.
+        layers: Names of the retinal layers.
+        round_decimal: Number of decimals of the error values. None for no rounding.
     """
     with open(measurement_json, 'r') as myfile:
         data = myfile.read()

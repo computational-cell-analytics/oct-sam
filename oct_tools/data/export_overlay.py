@@ -15,15 +15,15 @@ def _color_lookup(color_style: str) -> np.ndarray:
     """Build an RGB lookup table indexed by label ID.
 
     The palette dictionaries are read directly instead of going through get_layer_colormap, which
-    imports napari. Indexing by ID rather than by rank keeps the colors stable when a layer is
-    missing from a scan.
+    imports napari. Indexing by label ID rather than by rank keeps the colors stable when a retinal
+    layer is missing from a B-scan.
     """
     colors = LAYER_COLORS if color_style == "default" else LAYER_COLORS_CUSTOM
     lut = np.zeros((256, 3), dtype=np.float32)
     for label_id, color in colors.items():
         if isinstance(label_id, int) and 0 < label_id < 256:
             lut[label_id] = color[:3]
-    # IDs 8-255 are not valid layers. Give them the same vivid warning colors as napari, so that
+    # Label IDs 8-255 are not valid retinal layers. Give them the same vivid warning colors as napari, so that
     # a segmentation which post-processing did not reduce to 7 layers stands out.
     for label_id in range(8, 256):
         lut[label_id] = _WARNING_COLORS_BRIGHT[label_id % len(_WARNING_COLORS_BRIGHT)][:3]
@@ -56,16 +56,16 @@ def export_overlay(
     color_style: str = "custom",
     slices: Optional[List[int]] = None,
 ):
-    """Export B-scans and their annotation as a single file, for review outside napari.
+    """Export B-scans and their segmentation as a single file, for review outside napari.
 
     Args:
-        image_path: Path to the image (TIF, H5 or VOL).
-        segmentation_path: Path to the segmentation (TIF or H5).
+        image_path: TIF, H5 or VOL file with the B-scans.
+        segmentation_path: Segmentation file in TIF or H5 format.
         output_path: Output file. A TIF holds a whole stack, a PNG only a single B-scan.
-        mode: Either "composite" for a two-channel ImageJ TIF, in which the annotation can be
+        mode: Either "composite" for a two-channel ImageJ TIF, in which the segmentation can be
             switched off, or "rgb" for a flat overlay that any image viewer can show.
         color_style: Color palette for the retinal layers, "default" or "custom".
-        slices: B-scans to export. All of them by default.
+        slices: Indices of the B-scans to export. Default: all B-scans.
     """
     if mode not in ("composite", "rgb"):
         raise ValueError(f"Invalid mode {mode}. Choose either 'composite' or 'rgb'.")
@@ -81,7 +81,7 @@ def export_overlay(
         image = image[slices]
     if image.shape != segmentation.shape:
         raise ValueError(
-            f"Image shape {image.shape} does not match segmentation shape {segmentation.shape}. "
+            f"B-scan shape {image.shape} does not match segmentation shape {segmentation.shape}. "
             "For a segmentation of one B-scan, select the matching B-scan with -z."
         )
     if segmentation.max() > 255:

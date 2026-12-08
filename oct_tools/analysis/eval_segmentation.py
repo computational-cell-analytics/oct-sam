@@ -19,17 +19,17 @@ def eval_segmentation_2d(
     label_key: str = "original",
     json_file: Optional[str] = None,
 ):
-    """Evaluate predictions by comparing them to labels.
-    The segmentation directory is searched for all matching names contained in the data directory.
-    All predictions in the segmentation directory are compared to the labels of the data directory.
+    """Compare segmentations with labels.
+    For each H5 file in the data folder, the function reads the segmentation with the same name
+    from the segmentation folder and compares it with the label of the H5 file.
 
     Args:
-        data_dir: Directory containing images and labels in H5 format.
-        seg_dir: Directory containing segmentation in TIF, NIfTI, or another format.
-        output_extension: Set output extension for segmentation data.
-        check_nnunet: Check segmentation directory for nnU-Net output format.
-        label_key: Key for H5 format for reference label data.
-        json_file: File path to JSON dictionary storing the evaluated performance.
+        data_dir: Folder with the B-scans and labels in H5 files.
+        seg_dir: Folder with the segmentations in TIF, NIfTI or another format.
+        output_extension: File extension of the segmentations.
+        check_nnunet: Expect the nnU-Net file names `oct_<name>.nii.gz`. This sets the extension to nii.gz.
+        label_key: Key of the label under "labels/" in the H5 files.
+        json_file: JSON file for the scores of each B-scan.
     """
     data_paths = [entry.path for entry in os.scandir(data_dir) if entry.name.lower().endswith(".h5")]
     data_paths.sort()
@@ -37,11 +37,11 @@ def eval_segmentation_2d(
     data_names = [os.path.splitext(os.path.basename(data_path))[0] for data_path in data_paths]
 
     segmentations = []
-    # identify matching predictions
+    # Find the matching segmentations
     if check_nnunet:
         output_extension = "nii.gz"
         for basename in data_names:
-            # reference nnU-Net output format
+            # nnU-Net file name
             seg_path = os.path.join(seg_dir, f"oct_{basename}.{output_extension}")
             nib_data = nib.load(seg_path)
             seg = nib_data.get_fdata()
