@@ -15,9 +15,9 @@ def _get_loaders(train_dir, val_dir, patch_shape, batch_size):
     train_paths = sorted(glob(os.path.join(train_dir, "*.h5")))
     val_paths = sorted(glob(os.path.join(val_dir, "*.h5")))
 
-    print("Intialize data loaders with:")
-    print(len(train_paths), "training images.")
-    print(len(val_paths), "val images.")
+    print("Initialize data loaders with:")
+    print(len(train_paths), "training B-scans.")
+    print(len(val_paths), "validation B-scans.")
 
     label_transform = torch_em.transform.label.PerObjectDistanceTransform(
         distances=True,
@@ -64,16 +64,16 @@ def finetune_oct_sam(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Finetune OCT-SAM model on UMG-RP dataset."
+        description="Fine-tune OCT-SAM on the UMG-RP dataset."
     )
     parser.add_argument("-t", "--train_dir", type=str, required=True,
-                        help="Train data.")
+                        help="Folder with the H5 files for training.")
     parser.add_argument("-v", "--val_dir", type=str, required=True,
-                        help="Validation data.")
+                        help="Folder with the H5 files for validation.")
     parser.add_argument("-m", "--model", type=str, required=True,
-                        help="Model name of finetuned model.")
+                        help="Name of the new fine-tuned model.")
     parser.add_argument("-c", "--checkpoint", type=str, required=True,
-                        help="Model checkpoint of pretrained model.")
+                        help="Checkpoint of the pretrained model.")
 
     args = parser.parse_args()
     finetune_oct_sam(

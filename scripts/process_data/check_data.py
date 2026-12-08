@@ -10,11 +10,11 @@ from oct_tools.data.data_reader import read_bscan
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Show the image and the label of each H5 file in a folder with napari."
+        description="Show the B-scan and the label of each H5 file in a folder with napari."
     )
     parser.add_argument("-i", "--input", required=True, help="Input folder.")
     parser.add_argument("-k", "--label_key", type=str, default="labels/original",
-                        help="Label dataset in the H5 files, e.g. 'labels/edit_v3', or 'masks' for the data "
+                        help="Key of the label in the H5 files, e.g. 'labels/edit_v3', or 'masks' for the data "
                         "of prepare_data.py. Default: 'labels/original'.")
 
     args = parser.parse_args()

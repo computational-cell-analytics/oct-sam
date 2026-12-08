@@ -5,7 +5,7 @@ from oct_tools.data.data_processing import split_nnunet_dataset, split_sam_data,
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Copy the B-scans of a train/val split from doc/train_splits into a new training dataset."
+        description="Copy the B-scans of a split from doc/train_splits into a new training dataset."
     )
     parser.add_argument("-i", "--input_dir", type=str, required=True,
                         help="nnU-Net dataset with imagesTr and labelsTr, or for '--layout sam' a folder of H5 files.")

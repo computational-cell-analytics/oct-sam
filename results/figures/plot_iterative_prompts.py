@@ -42,8 +42,8 @@ def plot_legend_iter_prompts(
 ):
     """Plot common legend for Figure 2c.
 
-    Args:.
-        save_path: save path to save legend.
+    Args:
+        save_path: Output file for the legend.
         plot_mode: Plot either 'shapes' or 'colors' of data points.
     """
     if plot_mode == "shapes":
@@ -158,13 +158,13 @@ def _export_df_from_json(
     output_folder: str,
     iterations: List[int] = [0, 1, 2, 3],
 ):
-    """Utility function for the evaluation of iterative prompting of OCT-SAM.
-    The parameters are read from a JSON dictionary and exported to TSV and Excel format.
+    """Export the results of the iterative prompting of OCT-SAM.
+    The function reads the results from a JSON file and writes a TSV file and an XLSX file.
 
     Args:
-        input_json: JSON dictionary with parameters of the iterative prompting of OCT-SAM.
+        input_json: JSON file with the results of the iterative prompting of OCT-SAM.
         output_folder: Output folder.
-        iterations: Iterations of iterative prompting.
+        iterations: Iterations of the iterative prompting.
     """
     with open(input_json, 'r') as myfile:
         data = myfile.read()
@@ -197,7 +197,7 @@ def main():
         description="Generate plots for the figures for the OCT paper which show accuracy and Dice coefficients."
     )
     parser.add_argument("-f", "--figure_dir", type=str, required=True,
-                        help="Output directory for plots.")
+                        help="Output folder for the plots.")
     parser.add_argument("--plot", action="store_true")
     args = parser.parse_args()
 

@@ -9,10 +9,10 @@ from oct_tools.data.data_reader import read_bscan
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Convert the annotations of a training cycle into H5 files with the datasets 'image' and "
-        "'labels/original'. Each label '<name>_committed_objects.tif' needs the image '<name>.tif'."
+        description="Convert the annotations of a training cycle into H5 files with the keys 'image' and "
+        "'labels/original'. Each annotation '<name>_committed_objects.tif' needs the B-scan '<name>.tif'."
     )
-    parser.add_argument("-i", "--input", required=True, help="Input folder with the images and the labels.")
+    parser.add_argument("-i", "--input", required=True, help="Input folder with the B-scans and the annotations.")
     parser.add_argument("-o", "--output", required=True, help="Output folder.")
 
     args = parser.parse_args()

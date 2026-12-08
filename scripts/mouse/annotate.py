@@ -9,8 +9,8 @@ from micro_sam.sam_annotator import image_series_annotator
 def collect_bscans(image_dir, label_dir, slice_dir):
     """Pair every B-scan in image_dir with its initial label in label_dir.
 
-    micro_sam names a saved label after the image file, so each B-scan of a stack is written to
-    slice_dir as `<name>_z<slice>.tif`. This matches the output names of `oct_tools.apply_nnunet`.
+    micro_sam names a saved label after the B-scan file, so each B-scan of a stack is written to
+    slice_dir as `<name>_z<NNN>.tif`. This matches the output names of `oct_tools.apply_nnunet`.
     """
     images, labels, missing = [], [], []
     for fname in sorted(os.listdir(image_dir)):
@@ -21,7 +21,7 @@ def collect_bscans(image_dir, label_dir, slice_dir):
         data = imageio.imread(image_path)
         label_path = os.path.join(label_dir, f"{name}.tif")
 
-        # A last axis of 3 is one RGB B-scan, as in oct_tools.segmentation.apply_nnunet.convert_to_nnunet_format.
+        # A last axis of 3 is one RGB B-scan, as in oct_tools.data.data_reader.read_volume.
         if data.ndim != 3 or data.shape[-1] == 3:
             images.append(image_path)
             labels.append(label_path)
@@ -50,17 +50,17 @@ def collect_bscans(image_dir, label_dir, slice_dir):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Correct the retina segmentation of mouse B-scans in napari with micro_sam."
+        description="Correct the retinal segmentation of mouse B-scans in napari with micro_sam."
     )
     parser.add_argument("-i", "--image_dir", type=str, required=True,
-                        help="Input directory with B-scans in TIF format, 2D or stacks.")
+                        help="Input folder with B-scans in TIF format, single B-scans or stacks.")
     parser.add_argument("-l", "--label_dir", type=str, required=True,
-                        help="Directory with the segmentations of oct_tools.apply_nnunet.")
+                        help="Folder with the segmentations of oct_tools.apply_nnunet.")
     parser.add_argument("-o", "--output_dir", type=str, required=True,
-                        help="Output directory for the corrected labels.")
+                        help="Output folder for the corrected labels.")
     args = parser.parse_args()
 
-    # The annotator reads the stack slices until napari closes.
+    # The annotator reads the B-scans of the stack until napari closes.
     # The decoder of vit_b_medical_imaging does not load into the micro_sam 1.7 instance decoder.
     with tempfile.TemporaryDirectory() as slice_dir:
         images, labels = collect_bscans(args.image_dir, args.label_dir, slice_dir)
