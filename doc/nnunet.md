@@ -1,6 +1,6 @@
 # Segment OCT B-scans with nnU-Net
 
-This guide installs nnU-Net and the pre-trained model.
+This guide installs nnU-Net and the published model.
 Then it segments one B-scan into the 7 retinal layers and shows the result in napari.
 
 You need:
@@ -121,7 +121,7 @@ oct_tools.open_labels -i data/bscan.tif data/bscan_nnunet.tif
 | 3 | INL | Inner nuclear layer |
 | 4 | OPL | Outer plexiform layer |
 | 5 | ONL | Outer nuclear layer |
-| 6 | EZ | Ellipsoid zone |
+| 6 | EZ | Ellipsoid zone (inner and outer photoreceptor segments) |
 | 7 | RPE | Retinal pigment epithelium |
 
 - Move the mouse over a pixel. The status bar at the bottom shows its label ID.

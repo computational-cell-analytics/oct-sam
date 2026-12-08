@@ -18,18 +18,18 @@ flake8 .
 
 ```
 oct_tools/
-├── cli.py                            # All console_scripts entry points (argparse only)
+├── cli.py                            # Entry points of all commands
 ├── layer_information.py              # Layer names, label IDs 1-7, napari color maps
 ├── version.py
 ├── analysis/                         # Evaluation
-│   ├── eval_segmentation.py          # Precision, recall, F1 score and symmetric best Dice
+│   ├── eval_segmentation.py          # Precision, recall, F1 score and symmetric best Dice score
 │   ├── eval_iterative_prompting.py   # Iterative-prompting experiments
 │   └── eval_thickness_measurement.py # Thickness against manual measurements
 ├── data/                             # Data input, output and training-data preparation
 │   ├── data_reader.py                # Reader for all TIF, H5 and VOL input
 │   ├── heyex_vol.py                  # Heidelberg Heyex VOL reader, VOL -> TIF (oct_tools.convert_vol)
 │   ├── data_processing.py            # Training data: dataset readers, nnU-Net and H5 output, splits
-│   ├── refine_annotations.py         # Clean-up of manual annotations, layer IDs, binarization
+│   ├── refine_annotations.py         # Clean-up of manual annotations, label IDs, binarization
 │   └── export_overlay.py             # ImageJ TIF or RGB overlay (oct_tools.export_annotations)
 ├── segmentation/                     # Inference
 │   ├── apply_oct_sam.py              # Batch OCT-SAM inference
@@ -43,7 +43,7 @@ oct_tools/
 │   └── retrain_nnunet.py             # nnU-Net fine-tuning, nnUNetv2_train subprocesses
 ├── measurements/
 │   ├── metric_utils.py               # Thickness, length, area and ETDRS-like metrics
-│   └── measure_segmentation.py       # napari measurement viewer (oct_tools.measure)
+│   └── measure_segmentation.py       # napari measurement app (oct_tools.measure)
 └── napari_widgets/                   # Widgets of both napari apps
 ```
 
@@ -58,14 +58,14 @@ nnU-Net is not a Python dependency. `oct_tools/segmentation/apply_nnunet.py` and
 
 ## Data flow
 
-1. Heyex VOL tomogram -> `oct_tools.convert_vol` -> TIF.
+1. Heyex VOL file -> `oct_tools.convert_vol` -> TIF.
 2. Manual annotation in napari -> `scripts/process_data/convert_annotations.py` -> H5 with `image` and `labels/original`.
 3. `scripts/process_data/edit_annotations.py` -> `labels/edit_v1`, `edit_v2`, `edit_v3`. `edit_v3` is the training label.
 4. Conversion for each model:
    - nnU-Net: `scripts/process_data/prepare_data.py` -> NIfTI `imagesTr` and `labelsTr`.
-   - OCT-SAM: `scripts/process_data/prepare_data.py --format h5` -> H5. UMG-RP H5 files need no conversion.
+   - OCT-SAM: `scripts/process_data/prepare_data.py --format h5` -> H5 with the key `masks`. UMG-RP H5 files need no conversion.
 5. Splits: `doc/train_splits/*.json` and `scripts/process_data/split_data.py`.
-6. Training: `scripts/training/` for OCT-SAM. `nnUNetv2_plan_and_preprocess` and `nnUNetv2_train` for nnU-Net.
+6. Training: `scripts/training/` for OCT-SAM. `nnUNetv2_plan_and_preprocess` and `nnUNetv2_train` for nnU-Net. `oct_tools.retrain_nnunet` runs both nnU-Net commands for a retraining.
 7. Inference: `oct_tools.apply_sam` or `oct_tools.apply_nnunet`.
 8. Evaluation: `oct_tools.eval_segmentation`, `scripts/oct-sam/eval_sam.py`, `scripts/oct-sam/eval_iterative_prompting.py`.
 9. Clinical measurement: `oct_tools.measure` or `oct_tools.metrics`, then `scripts/compare_seg_to_thickness_measurement.py`.
@@ -143,9 +143,9 @@ Use one term for each concept in docs, docstrings, comments and help texts.
 
 - A 2D B-scan or segmentation is `(y, x)`: axial (depth) and lateral. Each column is one A-scan.
 - A stack is `(z, y, x)`. `z` is the B-scan index.
-- napari points use the same order. A fovea position or reference position on the command line is an `x` value (a column).
+- napari points use the same order. On the command line, the fovea point and the reference point are x positions (columns).
 
-### Voxel size
+### Pixel size
 
 `VOXEL_SIZE` in `oct_tools/measurements/metric_utils.py` is in µm, in the order `(z, y, x)`.
 2D code uses `VOXEL_SIZE[1:]`, so in a `spacing` argument:
@@ -157,9 +157,9 @@ Use one term for each concept in docs, docstrings, comments and help texts.
 ### Labels
 
 - `0` is the background. `1` to `7` are the retinal layers. See [README.md](../README.md#retinal-layers).
-- `oct_tools/layer_information.py` is the single source for the layer IDs and colors.
-- Raw SAM output has arbitrary instance IDs. The post-processing step `assign_layer_id` changes them to 1-7.
-- IDs from `8` to `255` are not valid layers. napari shows them in vivid colors. The color style `check` shows 1-7 in green and all other IDs in red.
+- `oct_tools/layer_information.py` is the single source for the label IDs and colors.
+- Raw SAM output has arbitrary label IDs. The post-processing step `assign_layer_id` changes them to 1-7.
+- Label IDs from `8` to `255` are not valid retinal layers. napari shows them in vivid colors. The color style `check` shows 1-7 in green and all other IDs in red.
 - A binary label has `0` for the background and `1` for the retina.
 - Label arrays are written as `uint32`.
 
@@ -168,14 +168,13 @@ Use one term for each concept in docs, docstrings, comments and help texts.
 | Format | Use |
 |---|---|
 | TIF | B-scans and segmentations |
-| H5 | Training data and annotations. Keys: `image`, `labels/original`, `labels/edit_v1` to `edit_v3`, `segmentation`, `prompts`. |
+| H5 | Training data, labels and segmentations. Keys: `image`, `labels/original`, `labels/edit_v1` to `edit_v3`, `masks`, `segmentation`, `prompts`. |
 | NIfTI `.nii.gz` | nnU-Net data |
-| Heyex `.vol` | Raw Spectralis tomograms |
+| Heyex `.vol` | Raw Spectralis stacks |
 | TSV, XLSX | Measurement tables |
 | JSON | Evaluation results and splits |
 
 - Read every TIF, H5 or VOL input with `oct_tools.data.data_reader`. `read_volume` returns `(z, y, x)`.
-
 - UMG-RP H5 files: `RP<id>_<year>_<eye>_z<slice>.h5`.
 - The training data of nnU-Net and OCT-SAM has standard names `<dataset>_<id>_z<slice>`, for example `hcms_hc_01_z00`, `duke_01_z10` and `umgrp_012_2023_OD_z08`. `--legacy_names` writes the earlier names, for example `oct_30012_2023_OD_008`. `data_processing.standard_name` converts them. See [B-scan names](training_data.md#b-scan-names).
 - nnU-Net image files end with `_0000.nii.gz`. Label files do not.
