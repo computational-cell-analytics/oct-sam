@@ -1,4 +1,4 @@
-# 2D segmentation of mouse OCT
+# Segment mouse OCT with nnU-Net
 
 Mouse OCT has a much lower signal-to-noise ratio than human OCT.
 The individual retinal layers cannot be separated reliably.
@@ -12,13 +12,13 @@ Thus, a binary nnU-Net model segments the retinal band as a whole.
 | Configuration | `2d`, fold 0 |
 | Labels | `0`: background, `1`: retina |
 | Training data | 1902 human B-scans from HCMS, Duke DME and UMG-RP (fold 0: 1521 for training, 381 for validation) |
-| Validation Dice | 0.988 (human B-scans) |
-| Download | `nnunet_model_013_oct-2d-binary.zip` from [GWDG OwnCloud](https://owncloud.gwdg.de/index.php/s/ogQJT7n8rSRFbhr). |
+| Validation Dice score | 0.988 (human B-scans) |
+| Download | `nnunet_model_013_oct-2d-binary.zip` from [GWDG ownCloud](https://owncloud.gwdg.de/index.php/s/ogQJT7n8rSRFbhr). |
 
 The training data contains only human OCT.
 The labels were merged into a single retinal band with the `--binary` option (see [Binary retinal band](nnunet_training.md#binary-retinal-band)).
-A test on 8 mouse B-scans gave a mean Dice of 0.66 against manual annotations.
-The Dice was 0.68–0.93 for the 6 B-scans with low background noise, and 0.16–0.27 for the 2 noisy B-scans.
+A test on 8 mouse B-scans gave a mean Dice score of 0.66 against manual labels.
+The Dice score was 0.68-0.93 for the 6 B-scans with low background noise, and 0.16-0.27 for the 2 noisy B-scans.
 Check each segmentation visually (see step 5).
 
 ## Apply the model to your data
@@ -56,7 +56,7 @@ If the download stops, delete `checkpoints/nnunet_model_013_oct-2d-binary.zip` a
 Put all B-scans into one input folder.
 - Use one TIF file for each 2D B-scan, or one TIF file for each stack of B-scans.
 - Grayscale and RGB TIF files are both supported. The conversion averages the three RGB channels.
-- Put only images into the input folder. The conversion reads every TIF file, including annotation files.
+- Put only images into the input folder. The conversion reads every TIF file, including label files.
 
 The conversion writes a pixel size of (3.87, 5.88) µm (axial, lateral) into each NIfTI file.
 The mouse test data was processed with the same values.
@@ -78,7 +78,7 @@ Each segmentation has the values `0` (background) and `1` (retina).
 ### 5. Correct the segmentation
 
 Correct the nnU-Net segmentations in napari.
-Use the corrected labels to retrain the model (see [Retraining on annotations](#retraining-on-annotations)).
+Use the corrected labels to retrain the model (see [Retrain on corrected labels](#retrain-on-corrected-labels)).
 Run the script from the repository folder:
 
 ```bash
@@ -105,7 +105,7 @@ The next start continues with the first B-scan that has no corrected label.
 To correct a B-scan again, delete its label in the output folder.
 
 A committed SAM object gets a new label ID.
-Every label value above `0` counts as retina.
+Every label ID above `0` counts as retina.
 
 The first start downloads the SAM model.
 SAM computes the embedding of each B-scan when the B-scan opens. This takes a few seconds on a CPU.
@@ -122,7 +122,7 @@ Without `--mode rgb`, the command writes an ImageJ composite TIF, in which you c
 
 ### 7. Measure the retinal thickness
 
-Measure the thickness of the retina in each B-scan and write the values to an Excel file:
+Measure the thickness of the retina in each B-scan and write the values to an XLSX file:
 
 ```bash
 oct_tools.measure_binary -i /path/to/images -s /path/to/corrected -o thickness.xlsx
@@ -133,11 +133,11 @@ oct_tools.measure_binary -i /path/to/images -s /path/to/corrected -o thickness.x
   Give two folders or two files.
   In a folder, the label of `<name>.tif` must have the name `<name>.tif`.
   The command stops if a label has no image. It skips images without a label.
-- `-o` is the Excel file (`.xlsx`). If the file exists, the command replaces the rows of the measured B-scans and keeps all other rows.
+- `-o` is the XLSX file. If the file exists, the command replaces the rows of the measured B-scans and keeps all other rows.
   The file name of the image identifies the row. The command prints the names of the replaced rows.
 - `-a` is the axial pixel size in µm. The default is `3.87166976`. Use the axial pixel size of your OCT device.
 
-Each row of the Excel file is one B-scan:
+Each row of the XLSX file is one B-scan:
 
 | Column | Value |
 |---|---|
@@ -148,16 +148,16 @@ Each row of the Excel file is one B-scan:
 | `min_thickness[µm]` | Minimum thickness |
 | `max_thickness[µm]` | Maximum thickness |
 
-The thickness of an A-scan column is its number of retina pixels times the axial pixel size.
-Every label value above `0` counts as retina.
-Columns without retina are not used, for example at the edges of the B-scan.
+The thickness of an A-scan is its number of retina pixels times the axial pixel size.
+Every label ID above `0` counts as retina.
+A-scans without retina are not used, for example at the edges of the B-scan.
 The command measures only 2D B-scans. It stops for a stack.
 
-## Retraining on annotations
+## Retrain on corrected labels
 
 Use the corrected labels of step 5 to fine-tune the model on your data.
 The retrained model is a new nnU-Net model with its own dataset ID.
-To retrain a model with several retinal layers, see [Retraining on corrected labels](nnunet_training.md#retraining-on-corrected-labels).
+To retrain a model with several retinal layers, see [Retrain on corrected labels](nnunet_training.md#retrain-on-corrected-labels).
 
 ### Requirements
 
@@ -185,7 +185,7 @@ oct_tools.retrain_nnunet -i /path/to/images -l /path/to/corrected -p 013 -d 014
   Choose another ID, or delete these folders. A folder in `$nnUNet_results` can contain a trained model.
 
 The command does these steps:
-1. It copies the B-scans that have a corrected label into the nnU-Net dataset `$nnUNet_raw/Dataset014_OCT-2d-retrain-013`. B-scans without a corrected label are not used. For a binary model such as `013`, every label value above `0` becomes retina (`1`).
+1. It copies the B-scans that have a corrected label into the nnU-Net dataset `$nnUNet_raw/Dataset014_OCT-2d-retrain-013`. B-scans without a corrected label are not used. For a binary model such as `013`, every label ID above `0` becomes retina (`1`).
 2. It prepares the dataset with the network configuration of the pretrained model.
 3. It trains fold 0 and starts with the weights of the pretrained model. Fold 0 uses 80 % of the B-scans for training and 20 % for validation.
 
@@ -241,14 +241,14 @@ You can add new B-scans to the image folder at any time. Step 1 segments them.
 ## Export the model
 
 This section is for maintainers.
-The nnU-Net export contains files with cluster paths, the host name, and the names of the validation cases.
+The nnU-Net export contains files with cluster paths, the host name, and the names of the validation B-scans.
 nnU-Net does not need these files for inference or fine-tuning.
 Remove them from the zip before you publish it:
 
 | File | Content | Action |
 |---|---|---|
 | `fold_0/debug.json` | Cluster paths, host name, GPU | Remove |
-| `fold_0/validation/summary.json` | Cluster paths, names of the validation cases | Remove |
+| `fold_0/validation/summary.json` | Cluster paths, names of the validation B-scans | Remove |
 | `fold_0/checkpoint_final.pth` | Network weights and training state, no paths | Keep |
 | `plans.json`, `dataset.json` | Network configuration and labels, required for inference | Keep |
 | `dataset_fingerprint.json`, `fold_0/progress.png` | Image statistics, training curves | Keep |

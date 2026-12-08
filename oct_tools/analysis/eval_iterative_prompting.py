@@ -15,14 +15,16 @@ def create_individual_tif_data(
     image_key: str = "image",
     label_key: str = "labels/edit_v3",
 ):
-    """Create individual TIF data for image and label from H5 data.
+    """Write the B-scan and the binary label of each label ID as TIF files, from H5 files.
+
+    The function writes one subfolder for each label ID in `image_dir` and in `label_dir`.
 
     Args:
-        input_dir: Input directory with H5 data.
-        image_dir: Output directory for images in TIF format.
-        label_dir: Output directory for labels in TIF format.
-        image_key: Input key in H5 file for image data.
-        label_key: Input key in H5 file for label data.
+        input_dir: Folder with the H5 files.
+        image_dir: Output folder for the B-scans in TIF format.
+        label_dir: Output folder for the labels in TIF format.
+        image_key: Key of the B-scan in the H5 files.
+        label_key: Key of the label in the H5 files.
     """
     h5_paths = [entry.path for entry in os.scandir(input_dir) if entry.name.lower().endswith(".h5")]
     h5_paths.sort()

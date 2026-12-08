@@ -1,10 +1,10 @@
 # Segment OCT B-scans with OCT-SAM
 
-This guide installs OCT-SAM and downloads the trained model.
+This guide installs OCT-SAM and downloads the published model.
 Then it segments one B-scan automatically, corrects the segmentation interactively in napari, and shows the result.
 
 OCT-SAM is a fine-tuned [MedicoSAM](https://doi.org/10.1109/TMI.2025.3644811) model.
-For its training, see [oct-sam_training.md](oct-sam_training.md).
+For its training, see [oct_sam_training.md](oct_sam_training.md).
 
 You need:
 - Linux, macOS or Windows (WSL) with a terminal.
@@ -68,7 +68,7 @@ oct_tools.interactive -i data/bscan.tif -o data/oct-sam --model checkpoints/oct-
 - On a CPU, the first run takes some minutes. It computes the image embedding and the automatic segmentation.
 
 **Result:** napari opens.
-- The layer `committed_objects` shows the automatic segmentation on top of the B-scan.
+- The napari layer `committed_objects` shows the automatic segmentation on top of the B-scan.
 - Each retinal layer has its own color:
 
 | ID | Layer | Name |
@@ -78,27 +78,27 @@ oct_tools.interactive -i data/bscan.tif -o data/oct-sam --model checkpoints/oct-
 | 3 | INL | Inner nuclear layer |
 | 4 | OPL | Outer plexiform layer |
 | 5 | ONL | Outer nuclear layer |
-| 6 | EZ | Ellipsoid zone |
+| 6 | EZ | Ellipsoid zone (inner and outer photoreceptor segments) |
 | 7 | RPE | Retinal pigment epithelium |
 
 - The output folder contains the automatic segmentation `data/oct-sam/bscan_0.tif`.
   The number is the index of the B-scan in the TIF file.
 
-## 5. Correct a layer interactively
+## 5. Correct a retinal layer interactively
 
-Remove the incorrect layer:
-1. Select the layer `committed_objects` in the layer list.
+Remove the incorrect retinal layer:
+1. Select the napari layer `committed_objects` in the layer list.
 2. In the **layer controls**, select the fill tool (bucket) and set `label` to `0`.
-3. Click on the incorrect layer. The layer disappears.
+3. Click on the incorrect retinal layer. The retinal layer disappears.
 
-Segment the layer again with point prompts:
-1. Select the layer `point_prompts` and the tool `Add points`.
+Segment the retinal layer again with point prompts:
+1. Select the napari layer `point_prompts` and the tool `Add points`.
 2. Click on the retinal layer at some positions along its length. Each click adds a positive point.
-3. Press `T` to change to negative points. Click on the neighboring layers. Press `T` again to change back.
-4. Press `S` (**Segment Object**). The layer `current_object` shows the result.
+3. Press `T` to change to negative points. Click on the neighboring retinal layers. Press `T` again to change back.
+4. Press `S` (**Segment Object**). The napari layer `current_object` shows the result.
    Add or remove points and press `S` again until the result is correct.
 5. Press `C` (**Commit**). The object moves into `committed_objects` and gets a new label ID.
-   The measurement identifies the layers by their vertical order, so the new ID is not a problem.
+   The measurement identifies the retinal layers by their order from top to bottom, so the new ID is not a problem.
 
 Press `Shift+C` (**Clear Annotations**) to remove all points and `current_object`.
 
@@ -133,7 +133,7 @@ The folder `data/oct-sam/bscans` contains a copy of each segmented B-scan.
 
 ## Batch segmentation
 
-`oct_tools.apply_sam` segments an image file, or all H5 and TIF files of a folder, without napari:
+`oct_tools.apply_sam` segments a TIF, H5 or VOL file, or all of these files in a folder, without napari:
 
 ```bash
 oct_tools.apply_sam -i data/bscan.tif -m checkpoints/oct-sam-V1.pt -o data/oct-sam-batch
@@ -144,7 +144,7 @@ For a stack `(z, y, x)` in TIF, H5 or VOL format, it writes one segmentation `<n
 `-z` selects B-scans, for example `-z 0 24`. Without `-z`, the command segments all B-scans.
 For a folder, `-z` applies to each stack.
 Add `--output_extension h5` to write H5 files. Add `-f` to replace existing segmentations.
-An H5 file holds the datasets `segmentation` and `prompts`. With `--no_prompts`, it holds only `segmentation`.
+An H5 file holds the keys `segmentation` and `prompts`. With `--no_prompts`, it holds only `segmentation`.
 With `--output_extension h5`, `-o` can be the input folder. Then the command adds the segmentation to each H5 input with one B-scan.
 The command stops with an error if a segmentation would replace an input file.
 
@@ -163,7 +163,7 @@ Then the command post-processes the segmentation.
 | `filter_thin` | Removes segments that are thinner than 5 pixels. |
 | `filter_fragments` | Removes parts of a layer that are much smaller than its largest part. |
 | `fill_gaps` | Fills holes that do not touch the background above or below the retina, with a watershed. |
-| `assign_layer_id` | Gives the layers the IDs 1-7 from their vertical order. It must be the last step. |
+| `assign_layer_id` | Gives the retinal layers the label IDs 1-7 in their order from top to bottom. It must be the last step. |
 
 The default is `merge_horizontal filter_thin filter_fragments assign_layer_id`.
 Use `--postprocess_functions none` for no post-processing.

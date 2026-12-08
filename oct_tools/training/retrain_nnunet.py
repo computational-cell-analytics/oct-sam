@@ -54,17 +54,17 @@ def retrain_model_nnunet(
     trainer: str = "nnUNetTrainer",
     label_key: str = "edit_v3",
 ) -> None:
-    """Fine-tune a trained nnU-Net model on images and corrected labels.
+    """Fine-tune an nnU-Net model on corrected labels.
 
-    Creates the nnU-Net dataset `dataset_id` in nnUNet_raw from all images that have a label,
-    preprocesses it with the plans of the pretrained model, and runs nnUNetv2_train with the
-    pretrained weights. The new model has the labels of the pretrained model. nnU-Net reads and
+    The function creates the nnU-Net dataset `dataset_id` in nnUNet_raw from all B-scans that have a label.
+    It preprocesses the dataset with the plans of the pretrained model, and runs nnUNetv2_train with the
+    pretrained weights. The new model has the label IDs of the pretrained model. nnU-Net reads and
     writes the folders in the environment variables nnUNet_raw, nnUNet_preprocessed and nnUNet_results.
     If a folder of `dataset_id` exists, the function raises a ValueError that lists the folders. It writes no data.
 
     Args:
-        input_dir: Directory containing input images in TIF, H5 or VOL format.
-        label_dir: Directory containing labels in TIF or H5 format. The label IDs must be IDs of
+        input_dir: Folder with the TIF, H5 or VOL files.
+        label_dir: Folder with the corrected labels in TIF or H5 format. The label IDs must be label IDs of
             the pretrained model. For a binary model, every value above 0 is foreground.
         pretrained_id: nnU-Net dataset ID of the pretrained model (e.g. "013").
         dataset_id: nnU-Net dataset ID of the new model. It must not exist.
@@ -79,7 +79,7 @@ def retrain_model_nnunet(
     env_vars = ("nnUNet_raw", "nnUNet_preprocessed", "nnUNet_results")
     missing = [v for v in env_vars if v not in os.environ]
     if missing:
-        raise RuntimeError(f"Set the environment variables {', '.join(missing)}. See doc/2d_mouse.md.")
+        raise RuntimeError(f"Set the environment variables {', '.join(missing)}. See doc/mouse.md.")
     raw, preprocessed, results = (os.environ[v] for v in env_vars)
 
     prefix = f"Dataset{int(dataset_id):03d}_"
@@ -120,7 +120,7 @@ def retrain_model_nnunet(
 
     run_nnunet("nnUNetv2_plan_and_preprocess", "-d", dataset_id, "--verify_dataset_integrity", "--no_pp")
 
-    # Pretrained weights load only into the same network, so the new dataset uses the pretrained plans.
+    # Pretrained weights load only into the same network architecture, so the new dataset uses the pretrained plans.
     with open(os.path.join(pretrained[0], "plans.json")) as f:
         plans = json.load(f)
     plans["dataset_name"] = dataset_name

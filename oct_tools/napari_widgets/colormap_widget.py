@@ -5,7 +5,7 @@ from oct_tools.layer_information import get_layer_colormap
 
 
 class ColormapWidget(QWidget):
-    """Dock widget for interactively applying a label color style to napari label layers."""
+    """Dock widget that applies a label color style to the selected napari Labels layers."""
 
     def __init__(self, viewer: napari.Viewer):
         super().__init__()
@@ -52,7 +52,7 @@ class ColormapWidget(QWidget):
         )
 
     def apply_style(self, style: str):
-        """Programmatically apply a style to all Labels layers in the viewer."""
+        """Select a style in the widget and apply it to the selected napari Labels layers."""
         idx = self._combo.findText(style)
         if idx >= 0:
             self._combo.setCurrentIndex(idx)

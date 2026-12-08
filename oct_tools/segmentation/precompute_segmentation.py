@@ -12,7 +12,7 @@ from skimage.segmentation import relabel_sequential
 from torchvision.ops.boxes import batched_nms
 
 #
-# TODO: refactor to micro-sam.
+# TODO: refactor to micro_sam.
 # Functionality for non-maximum suppression.
 # The NMS for masks is taken from CellSeg1:
 # https://github.com/Nuisal/cellseg1/blob/1c027c2568b83494d2662d1fbecec9aafb478ee0/mask_nms.py
@@ -204,7 +204,7 @@ def normalize_sliding_max_2d(img: np.ndarray, window_y: int, window_x: int, eps:
 
 
 def _derive_prompts_sam(foreground, boundary_distances, seed_threshold=0.6):
-    # Find the largest foregorund piece, we only keep the prompts in there.
+    # Find the largest foreground piece. Keep only the prompts in it.
     mask = label(foreground > 0.5)
     ids, sizes = np.unique(mask, return_counts=True)
     ids, sizes = ids[1:], sizes[1:]

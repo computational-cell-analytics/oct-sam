@@ -30,7 +30,7 @@ from oct_tools.napari_widgets.utils import _measure, append_measurements
 def _precompute_segmentation(images, names, sam_model_path, output_folder,
                              postprocess_functions=DEFAULT_POSTPROCESS,
                              use_prompts=True):
-    """Precompute segmentation using SAM.
+    """Precompute the segmentation of each B-scan with OCT-SAM and write it as TIF.
     """
     predictor, decoder = get_predictor_and_decoder(model_type="vit_b", checkpoint_path=sam_model_path)
 
@@ -45,7 +45,7 @@ def _precompute_segmentation(images, names, sam_model_path, output_folder,
         if os.path.exists(output_path):
             continue
 
-        # Init the segmenter for this image.
+        # Initialize the segmenter for this B-scan.
         embedding_path = os.path.join(embedding_folder, f"{name}.zarr")
         image_embeddings = precompute_image_embeddings(predictor, image, embedding_path, verbose=False)
         segmenter.initialize(image, verbose=False, image_embeddings=image_embeddings)
@@ -79,27 +79,27 @@ def run_annotator(
     more_info: bool = False,
     color_style: str = "default",
 ):
-    """Run annotator for a single or multiple slices of input data.
-    A pre-computed segmentation can be used as an initial starting point.
+    """Open B-scans in the napari annotator with OCT-SAM, and measure them.
+    A pre-computed segmentation can be the starting point of the correction.
 
     Args:
-        input_path: Image data in TIF, H5 or VOL format.
-        output_folder: Output folder for pre-computed segmentation.
-        slices: Single or multiple slices of a stack.
-        checkpoint_path: File path to OCT-SAM model.
-        use_prompts: Use two-phase prediction with prompts derived from first prediction.
-        precompute_segmentation: Pre-compute SAM segmentation using SAM prompts.
-        postprocessing_functions: List of functions. Post-processing will be performed in the given order.
-        ref_position: Horizontal pixel coordinate of initial reference point for calculating layer thicknesses.
-        more_info: Add additional information about layer length, max, min, and mean thickness.
-        color_style: Color style for the visualization in napari.
+        input_path: TIF, H5 or VOL file with the B-scans.
+        output_folder: Output folder for the segmentations, the B-scans, the embeddings and the measurements.
+        slices: Indices of the B-scans to open. A file with a single B-scan ignores them.
+        checkpoint_path: Path to the OCT-SAM checkpoint.
+        use_prompts: Use the two-phase segmentation with prompts derived from the first phase.
+        precompute_segmentation: Pre-compute the segmentation with OCT-SAM.
+        postprocess_functions: Names of the post-processing functions. They run in the given order.
+        ref_position: x position (column) of the initial reference point for the layer thickness, in pixels.
+        more_info: Add the length and the maximum, minimum and mean thickness of each layer.
+        color_style: Color style of the label colors in napari.
     """
     basename = os.path.splitext(os.path.basename(input_path))[0]
     image_vol = read_volume(input_path)
     image_slices = [0] if len(image_vol) == 1 else list(slices)
     images = [image_vol[z] for z in image_slices]
 
-    # micro-sam names the saved segmentation and the embedding after the input file. A B-scan given as an
+    # micro_sam names the saved segmentation and the embedding after the input file. A B-scan given as an
     # array gets only its list position, so every B-scan is written to its own file.
     names = [f"{basename}_{z}" for z in image_slices]
     bscan_folder = os.path.join(output_folder, "bscans")
@@ -116,7 +116,7 @@ def run_annotator(
     else:
         embedding_path = None
 
-    # TODO use option for loading precomputed segmentations from another folder once this is in micro-sam master.
+    # TODO use option for loading precomputed segmentations from another folder once this is in micro_sam master.
     viewer = image_series_annotator(
         image_paths, output_folder, model_type="vit_b", checkpoint_path=checkpoint_path,
         skip_segmented=False, return_viewer=True, embedding_path=embedding_path,
@@ -124,12 +124,12 @@ def run_annotator(
     colormap = get_layer_colormap(color_style)
     if colormap is not None:
         viewer.layers["committed_objects"].colormap = colormap
-        # add new committed objects layer
+        # Add a new Labels layer for committed objects
         new_arr = np.zeros(images[0].shape, dtype=np.uint8)
         viewer.add_labels(new_arr, visible=True, name="new_committed_objects")
         viewer.layers["new_committed_objects"].colormap = colormap
 
-    # Record the B-scan index with every measurement. micro-sam owns the position in the series
+    # Record the B-scan index with every measurement. micro_sam owns the position in the series
     # and keeps it in a closure, so read it back from the image it put into the viewer.
     def current_slice():
         data = viewer.layers["image"].data
@@ -138,7 +138,7 @@ def run_annotator(
                 return image_slices[i]
         return image_slices[0]
 
-    # widget measuring line lengths
+    # Widget for line lengths
     viewer.add_shapes(
         name="Lines",
         shape_type="line",
@@ -148,14 +148,14 @@ def run_annotator(
     widget = LineLengthTableWidget(viewer)
     viewer.window.add_dock_widget(widget, name="Line Length Measurer", area="right")
 
-    # widget measuring fovea thickness and areas and layer thicknesses for reference point
+    # Widget for the central foveal thickness, the ETDRS-like areas and the layer thicknesses at the reference point
     central_point = (images[0].shape[0] // 2, images[0].shape[1] // 2)
     if ref_position is None:
         ref_point = (images[0].shape[0] // 2, images[0].shape[1] // 3)
     else:
         if ref_position >= images[0].shape[1] or ref_position < 0:
             ref_position = max([ref_position, 0])
-            print(f"Position {ref_position} is outside the field of view and is adjusted.")
+            print(f"Position {ref_position} is outside the B-scan and is adjusted.")
             ref_position = min([images[0].shape[1] - 1, ref_position])
         ref_point = (images[0].shape[0] // 2, ref_position)
     viewer.add_points(central_point, visible=True, name="fovea reference point", face_color="white")

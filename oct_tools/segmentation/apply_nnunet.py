@@ -29,11 +29,11 @@ def convert_to_nnunet_format(
     Args:
         input_folder: Folder with the input files.
         output_folder: Folder for the NIfTI files.
-        keys: H5 dataset keys, tried in order.
+        keys: H5 keys, tried in order.
         pixel_spacing: Pixel size (y, x) in um for the NIfTI affine.
         file_format: Extension of the input files, without the dot. If None, the most frequent extension.
         label_ids: Label IDs of the model. Set it for label data, which gets no `_0000` suffix.
-            An ID outside `label_ids` raises a ValueError. For `[0, 1]`, all IDs above 0 become 1.
+            A label ID outside `label_ids` raises a ValueError. For `[0, 1]`, all IDs above 0 become 1.
     """
     if file_format is None:
         file_formats = [
@@ -58,7 +58,7 @@ def convert_to_nnunet_format(
         base_name = os.path.splitext(os.path.basename(ff))[0]
         # label_ids marks label data. It holds the label IDs of the model.
         if label_ids is not None:
-            # A binary model takes every ID above 0 as foreground, e.g. a committed SAM object in annotate.py.
+            # A binary model takes every label ID above 0 as foreground, e.g. a committed SAM object in annotate.py.
             if label_ids == [0, 1]:
                 data = data > 0
             unexpected = sorted(set(np.unique(data).tolist()) - set(label_ids))
@@ -104,20 +104,20 @@ def apply_model_nnunet(
     device: str = "cpu",
     trainer: str = "nnUNetTrainer",
 ) -> None:
-    """Apply nnU-Net on an image file or on all images in a directory and write TIF segmentations.
+    """Segment a TIF, H5 or VOL file, or a folder of these files, with nnU-Net. Write TIF segmentations.
 
-    Converts input images to NIfTI (nnU-Net format), runs nnUNetv2_predict via
-    micromamba in the nnunet environment, then converts predictions back to TIF.
+    The function converts the B-scans to NIfTI files, runs nnUNetv2_predict with `env_manager`
+    in the environment `env_nnunet`, and converts the segmentations back to TIF.
 
     Args:
-        input_path: Image file, or directory of images, in TIF, H5 or VOL format.
-        output_path: Segmentation TIF file for a file input. Output directory for a directory input.
+        input_path: TIF, H5 or VOL file, or a folder of these files.
+        output_path: Segmentation TIF file for a file input. Output folder for a folder input.
             The TIF of a stack holds one segmentation for each B-scan.
         env_manager: Environment manager, e.g. "micromamba" or "conda".
         env_nnunet: Environment name with nnU-Net installed.
         dataset_id: nnU-Net dataset ID, zero-padded (e.g. "001").
         configuration: nnU-Net configuration (e.g. "2d", "3d_fullres").
-        fold: Fold index for prediction.
+        fold: Fold of the model.
         device: Compute device ("cpu", "cuda", "mps").
         trainer: nnU-Net trainer class of the model, e.g. "nnUNetTrainer_250epochs".
     """
@@ -162,7 +162,7 @@ def apply_model_nnunet(
         )
 
         if single_file:
-            # A stack gives one prediction for each B-scan, sorted by the zero-padded z index.
+            # A stack gives one segmentation for each B-scan, sorted by the zero-padded z index.
             predictions = [read_nifti(path) for path in sorted(glob(os.path.join(nifti_segmentations, "*.nii.gz")))]
             segmentation = predictions[0] if len(predictions) == 1 else np.stack(predictions)
             os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)

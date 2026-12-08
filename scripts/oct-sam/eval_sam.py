@@ -20,19 +20,19 @@ def eval_model_sam(
     postprocess_functions: List[str] = ["merge_horizontal", "filter_thin"],
     label_key: str = "original",
 ):
-    """Evaluate an OCT-SAM model on 2D data.
-    1) Apply an OCT-SAM model on the data.
-    2) Optional: Evaluate the segmentation with respect to input labels. (only for H5 data)
-    3) Optional: Visualize results with Napari.
+    """Evaluate OCT-SAM on B-scans.
+    1) Segment the B-scans with OCT-SAM.
+    2) Compare the segmentations with the labels. This needs H5 input files.
+    3) Optional: Show the results in napari.
     """
-    # 1 - Apply OCT-SAM model on 2D slice data
+    # 1 - Segment the B-scans with OCT-SAM
     apply_model_sam_2d(input_path, checkpoint_path=checkpoint_path, save_folder=save_folder,
                        output_extension=output_extension,
                        postprocess_functions=postprocess_functions if postprocess else ["none"],
                        force_overwrite=force_overwrite,
                        use_prompts=use_prompts)
 
-    # gather segmentation results
+    # Gather the segmentations
     if os.path.isdir(input_path):
         h5_paths = sorted(entry.path for entry in os.scandir(input_path) if entry.name.lower().endswith(".h5"))
     elif input_path.lower().endswith(".h5"):
@@ -47,12 +47,12 @@ def eval_model_sam(
     seg_paths = [os.path.join(save_folder, f"{name}.{output_extension}") for name in names]
     segmentations = [read_bscan(seg_path, keys=("segmentation",)) for seg_path in seg_paths]
 
-    # 2 - Evaluate segmentation accuracy
+    # 2 - Compare the segmentations with the labels
     images = [read_bscan(p) for p in h5_paths]
     labels = [read_bscan(p, keys=(f"labels/{label_key}",)) for p in h5_paths]
     calc_accuracy(labels, segmentations, names)
 
-    # 3 - Visualize results with Napari
+    # 3 - Show the results in napari
     if view:
         import napari
         for (image, label, seg, name) in zip(images, labels, segmentations, names):
@@ -60,7 +60,7 @@ def eval_model_sam(
             metrics = matching(seg, label)
             symm_dice = symmetric_best_dice_score(seg, label)
 
-            msg = f"Image {name}: P={metrics['precision']:.3f}, R={metrics['recall']:.3f}, F1={metrics['f1']:.3f}"
+            msg = f"B-scan {name}: P={metrics['precision']:.3f}, R={metrics['recall']:.3f}, F1={metrics['f1']:.3f}"
             msg += f", DICE={symm_dice:.3f}"
             v.title = msg
             v.add_image(image)
@@ -71,32 +71,34 @@ def eval_model_sam(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Evaluate SAM model on all images in a folder. Evaluates data in H5 and/or TIF format."
+        description="Segment B-scans with OCT-SAM and compare the segmentations with the labels of the H5 files."
     )
     parser.add_argument("-i", "--input", type=str, required=True,
-                        help="Input directory, which contains files in H5 or TIF format, or a single file.")
-    parser.add_argument("-m", "--model", type=str, required=True)
+                        help="H5, TIF or VOL file, or a folder of these files. The comparison needs H5 files.")
+    parser.add_argument("-m", "--model", type=str, required=True, help="Path to the OCT-SAM checkpoint.")
 
-    # arguments for saving output
-    parser.add_argument("-o", "--output", type=str, required=True)
+    # Arguments for the output
+    parser.add_argument("-o", "--output", type=str, required=True, help="Output folder.")
     parser.add_argument("--output_extension", type=str, default="tif",
-                        help="File extension for output. Either 'tif' or 'h5'. Default: tif")
-    parser.add_argument("-f", "--force", action="store_true", help="Forcefully overwrite output.")
+                        help="File extension of the segmentations: 'tif' or 'h5'. Default: tif")
+    parser.add_argument("-f", "--force", action="store_true", help="Overwrite existing segmentations.")
 
-    # arguments for postprocessing
+    # Arguments for the post-processing
     parser.add_argument("--no_prompts", action="store_true",
-                        help="Do not use two-phase prediction with prompts but only single prediction.")
-    parser.add_argument("--postprocess", action="store_true")
+                        help="Do not use the two-phase segmentation with prompts. Use a single phase.")
+    parser.add_argument("--postprocess", action="store_true",
+                        help="Apply the functions of --postprocess_functions. Without it, no post-processing runs.")
     parser.add_argument("--postprocess_functions", nargs="+", type=str,
                         default=["merge_horizontal", "filter_thin"],
-                        help="Select and order post-processing functions 'merge_horizontal', 'filter_thin',"
-                        "and 'fill_gaps'.")
+                        help="Select and order post-processing functions: 'merge_horizontal', 'filter_thin', "
+                        "'filter_fragments', 'fill_gaps' and 'assign_layer_id'. "
+                        "Default: 'merge_horizontal' 'filter_thin'.")
 
-    # arguments for evaluation
+    # Arguments for the evaluation
     parser.add_argument("--label_key", type=str, default="original",
-                        help="Key for labels stored in H5 format.")
+                        help="Key of the label under 'labels/' in H5 files. Default: original")
     parser.add_argument("--view", action="store_true",
-                        help="Visually check segmentation using Napari.")
+                        help="Show the B-scan, the label and the segmentation in napari.")
 
     args = parser.parse_args()
 

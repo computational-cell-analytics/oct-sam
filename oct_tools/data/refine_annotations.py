@@ -9,14 +9,14 @@ def cleanup_label(
     label: np.ndarray,
     filter_size: int = 6,
 ) -> np.ndarray:
-    """Fill small holes and remove small components within manual annotations.
+    """Fill small holes and remove small components in a manual annotation.
 
     Args:
         label: Manual annotation.
-        filter_size: Filter components with less or equal number of pixels.
+        filter_size: Remove components with this number of pixels or fewer.
 
     Returns:
-        edited annotations
+        Edited annotation.
     """
     unique_ids = np.unique(label)[1:]
     new_label = np.zeros(label.shape)
@@ -34,7 +34,7 @@ def cleanup_label(
             if s <= filter_size:
                 seg[seg == label_id] = 0
 
-        # Avoid overlapping segmentation instances
+        # Avoid overlapping retinal layers
         seg[seg > 0] = num + 1
         new_label += seg
         new_label[new_label > num + 1] = num
@@ -46,25 +46,25 @@ def restrict_label_to_image(
     label: np.ndarray,
     image: np.ndarray,
 ) -> np.ndarray:
-    """Remove labels corresponding to image regions with zero intensity.
-    The labels are removed for the largest connected component of zero intensity.
+    """Remove the annotation in the B-scan regions with zero intensity.
+    The function removes it in the largest connected component of zero intensity.
 
     Args:
-        label: Manual annotations.
-        image: Image data.
+        label: Manual annotation.
+        image: B-scan.
 
     Returns:
-        edited annotations
+        Edited annotation.
     """
     zero_mask = image == 0
     zero_label = label_binary(zero_mask)
     unique_labels, sizes = np.unique(zero_label, return_counts=True)
-    # remove component containing image intensity
+    # Remove the component that contains B-scan intensity
     zero_id_mask = unique_labels != 0
     unique_labels = unique_labels[zero_id_mask]
     sizes = sizes[zero_id_mask]
 
-    # get largest component of zeros
+    # Get the largest component of zeros
     if len(sizes) == 0:
         return label
     sizes, unique_label = zip(*sorted(zip(sizes, unique_labels), reverse=True))
@@ -89,7 +89,7 @@ def assign_layer_id(
         else:
             layer_indexes = [i + 1 for i in range(number_layers)]
 
-        # re-label labels
+        # Relabel the label IDs
         offset = max(layer_order)
         for i in layer_order:
             label[label == i] = i + offset
@@ -103,12 +103,12 @@ def assign_layer_id(
 def binarize_layer_label(
     label: np.ndarray,
 ) -> np.ndarray:
-    """Merge all retinal layer IDs into a single foreground class.
+    """Merge all retinal layers into a single foreground label.
 
     Args:
-        label: Label image with one ID per retinal layer.
+        label: Label with one label ID for each retinal layer.
 
     Returns:
-        Label image with 0 for the background and 1 for the retinal layers.
+        Label with 0 for the background and 1 for the retinal layers.
     """
     return (label > 0).astype(np.uint8)

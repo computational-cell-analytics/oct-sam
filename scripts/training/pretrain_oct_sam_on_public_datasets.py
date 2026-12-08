@@ -45,10 +45,10 @@ def get_loaders(patch_shape, batch_size, val_size=0.1):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Pretrain OCT-SAM on public datasets."
+        description="Pretrain OCT-SAM on the public datasets."
     )
     parser.add_argument("-m", "--model", type=str, default="oct-sam-pretrained",
-                        help="Model name of pretrained model.")
+                        help="Name of the new pretrained model.")
 
     args = parser.parse_args()
 

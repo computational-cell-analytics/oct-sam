@@ -333,7 +333,7 @@ def plot_legend_acc(save_path):
     """Plot common legend for figure 2c.
 
     Args:
-        save_path: save path to save legend.
+        save_path: Output file for the legend.
     """
     # Colors
     color = [COLOR_P, COLOR_R, COLOR_F]  # , COLOR_T
@@ -347,8 +347,8 @@ def plot_legend_acc(save_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate plots for comparing finetune accuracy of OCT.")
-    parser.add_argument("-f", "--figure_dir", type=str, help="Output directory for plots.",
+    parser = argparse.ArgumentParser(description="Generate plots for comparing the accuracy of fine-tuned OCT models.")
+    parser.add_argument("-f", "--figure_dir", type=str, help="Output folder for the plots.",
                         default="./panels/supp_fig2")
     parser.add_argument("--plot", action="store_true")
     args = parser.parse_args()

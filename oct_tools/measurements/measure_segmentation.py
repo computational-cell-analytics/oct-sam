@@ -22,18 +22,16 @@ def run_measurement_only(
     slice_index: int = 0,
     color_style: str = "default",
 ):
-    """
-    Load an image and a pre-computed segmentation, then run measurements using the same tools
-    as in the original annotator.
+    """Open a B-scan and its segmentation in napari and measure them with the tools of the annotator.
 
     Args:
-        image_path: Path to the image file (TIF, H5 or VOL).
-        segmentation_path: Path to the pre-computed segmentation (TIF or H5).
-        output_folder: Folder to save the measurement workbook in.
-        ref_position: Horizontal pixel coordinate for reference point (optional).
-        more_info: Whether to include additional thickness metrics.
+        image_path: TIF, H5 or VOL file with the B-scan.
+        segmentation_path: Segmentation file in TIF or H5 format.
+        output_folder: Folder for the XLSX file with the measurements.
+        ref_position: x position (column) of the initial reference point, in pixels.
+        more_info: Add the length and the maximum, minimum and mean thickness of each layer.
         slice_index: Index of the B-scan in a stack. A file with a single B-scan ignores it.
-        color_style: Color style for the visualization in napari.
+        color_style: Color style of the label colors in napari.
     """
     # Ensure output folder exists
     os.makedirs(output_folder, exist_ok=True)
@@ -42,7 +40,7 @@ def run_measurement_only(
 
     image_vol = read_volume(image_path)
     if len(image_vol) == 1:
-        slice_index = 0  # A single B-scan has no slice index.
+        slice_index = 0  # A single B-scan has no index.
     image = image_vol[slice_index]
     segmentation = read_bscan(segmentation_path, slice_index, SEGMENTATION_KEYS)
 
@@ -53,14 +51,14 @@ def run_measurement_only(
     # Create napari viewer
     viewer = napari.Viewer(title="Measurement Only Viewer")
 
-    # Add image and segmentation layers
+    # Add the Image layer and the Labels layer
     viewer.add_image(image, name="Image", colormap="gray", opacity=0.8)
     viewer.add_labels(segmentation, name="Segmentation", opacity=0.8)
     colormap = get_layer_colormap(color_style)
     if colormap is not None:
         viewer.layers["Segmentation"].colormap = colormap
 
-    # Set reference point
+    # Set the reference point
     image_shape = image.shape
     central_point = (image_shape[0] // 2, image_shape[1] // 2)
     if ref_position is None:
@@ -69,11 +67,11 @@ def run_measurement_only(
         ref_position = max(0, min(ref_position, image_shape[1] - 1))
         ref_point = (image_shape[0] // 2, ref_position)
 
-    # Add reference points
+    # Add the Points layers
     viewer.add_points(central_point, name="fovea reference point", face_color="white", size=10, visible=True)
     viewer.add_points(ref_point, name="thickness reference point", face_color="blue", size=10, visible=True)
 
-    # Add line shapes for length measurement
+    # Add the Shapes layer for length measurements
     viewer.add_shapes(
         name="Lines",
         shape_type="line",

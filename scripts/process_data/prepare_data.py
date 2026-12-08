@@ -6,18 +6,18 @@ from oct_tools.data.data_processing import DATASETS, SPACING, prepare_dataset, r
 def main():
     parser = argparse.ArgumentParser(
         description="Convert a training dataset for nnU-Net (NIfTI files in imagesTr and labelsTr) "
-        "or for OCT-SAM (one H5 file for each B-scan with the datasets 'image' and 'masks')."
+        "or for OCT-SAM (one H5 file for each B-scan with the keys 'image' and 'masks')."
     )
     parser.add_argument("-i", "--input_dir", type=str, required=True,
                         help="Root folder of the dataset. For UMG-RP, the folder with the H5 files.")
     parser.add_argument("-o", "--output_dir", type=str, required=True, help="Output folder.")
-    parser.add_argument("--dataset", type=str, required=True, choices=DATASETS, help="Dataset of the input.")
+    parser.add_argument("--dataset", type=str, required=True, choices=DATASETS, help="Training dataset of the input.")
     parser.add_argument("--format", type=str, default="nnunet", choices=["nnunet", "h5"],
                         help="Output format: 'nnunet' for nnU-Net, 'h5' for OCT-SAM. Default: nnunet.")
     parser.add_argument("-l", "--label_key", type=str, default="edit_v3",
-                        help="Label version in the UMG-RP H5 files. Default: 'edit_v3'.")
+                        help="Key of the label under 'labels/' in the UMG-RP H5 files. Default: 'edit_v3'.")
     parser.add_argument("--binary", action="store_true",
-                        help="Write a binary label with 0 for the background and 1 for the retinal layers.")
+                        help="Write a binary label with 0 for the background and 1 for the retinal band.")
     parser.add_argument("--keep_is_os", action="store_true",
                         help="Keep the 8 HCMS layers. By default, the inner and outer photoreceptor segments "
                         "become one layer, the ellipsoid zone.")

@@ -11,7 +11,7 @@ from elf.evaluation.dice import symmetric_best_dice_score
 from micro_sam.instance_segmentation import get_predictor_and_decoder
 from torch_em.util.segmentation import watershed_from_center_and_boundary_distances
 
-# To be compatible with the new and old micro-sam version.
+# Support the new and the old micro_sam version.
 try:
     from micro_sam.instance_segmentation import get_amg
 except ImportError:
@@ -35,7 +35,7 @@ def _segment_image(
     boundary_distances = segmenter._boundary_distances
     center_distances = segmenter._center_distances
 
-    print(f"Segmenting image: use_prompts {use_prompts}.")
+    print(f"Segmenting B-scan: use_prompts {use_prompts}.")
     if use_prompts:
         prompts = _derive_prompts_sam(foreground, boundary_distances)
         seg = _segment_from_prompts(predictor, image, prompts, min_size=150)
@@ -47,7 +47,7 @@ def _segment_image(
 
     if save_path is not None:
         if save_path.endswith(".h5"):
-            # Mode "a" keeps other datasets, e.g. "image" if the output is the input file.
+            # Mode "a" keeps other keys, e.g. "image" if the output is the input file.
             with h5py.File(save_path, "a") as f:
                 for key in ("segmentation", "prompts"):
                     if key in f:
@@ -76,14 +76,14 @@ def calc_accuracy(
     segmentations: List[np.ndarray],
     names: List[str],
 ):
-    """Calculate accuracy of a segmentation compared to reference labels.
-    The function prints the individual and overall values for precision,
-    recall, f1-score, and the symmetric Dice's coefficient.
+    """Compare segmentations with labels.
+    The function prints the individual and overall precision, recall,
+    F1 score and symmetric best Dice score.
 
     Args:
-        labels: List of labels, 2D numpy arrays.
-        segmentations: List of segmentations, 2D numpy arrays.
-        names: List of names for identification of results.
+        labels: Labels, 2D arrays.
+        segmentations: Segmentations, 2D arrays.
+        names: Names of the B-scans, to identify the results.
     """
     precisions, recalls, f1s = [], [], []
     symm_dice_scores = []
@@ -91,7 +91,7 @@ def calc_accuracy(
         metrics = matching(seg, label)
         symm_dice = symmetric_best_dice_score(seg, label)
 
-        msg = f"Image {fname}: P={metrics['precision']:.3f}, R={metrics['recall']:.3f}, F1={metrics['f1']:.3f}"
+        msg = f"B-scan {fname}: P={metrics['precision']:.3f}, R={metrics['recall']:.3f}, F1={metrics['f1']:.3f}"
         msg += f", DICE={symm_dice:.3f}"
         print(msg)
         precisions.append(metrics["precision"])
@@ -120,20 +120,20 @@ def apply_model_sam_2d(
     postprocess_functions: List[str] = DEFAULT_POSTPROCESS,
     slices: Optional[List[int]] = None,
 ):
-    """Apply OCT-SAM on 2D data.
+    """Segment TIF, H5 or VOL files with OCT-SAM without napari.
 
     Args:
-        input_path: Input path to data. Either a directory containing TIF, H5 or VOL files or a specific file path.
+        input_path: TIF, H5 or VOL file, or a folder of these files.
             A stack (z, y, x) gets one segmentation `<name>_<z>` for each B-scan.
-        checkpoint_path: Path to the checkpoint from which to load the model.
-        save_folder: Output folder for segmentation. With output_extension "h5", it can be the input folder.
+        checkpoint_path: Path to the OCT-SAM checkpoint.
+        save_folder: Output folder for the segmentations. With output_extension "h5", it can be the input folder.
             Then a TIF, VOL or stack input gets a new H5 file that holds only the segmentation. A later run reads
-            this file as an input and stops with an error, because the file has no image.
-        output_extension: File extension for segmentation.
-        force_overwrite: Forcefully overwrite output.
-        use_prompts: Use two-phase prediction with prompts derived from first prediction.
-        postprocess_functions: List of sequential postprocessing functions.
-        slices: The B-scans to segment in a stack. Default: all B-scans.
+            this file as an input and stops with an error, because the file has no B-scan.
+        output_extension: File extension of the segmentations.
+        force_overwrite: Overwrite existing segmentations.
+        use_prompts: Use the two-phase segmentation with prompts derived from the first phase.
+        postprocess_functions: Names of the post-processing functions. They run in the given order.
+        slices: Indices of the B-scans to segment in a stack. Default: all B-scans.
     """
     if os.path.isdir(input_path):
         file_paths = sorted(
@@ -143,7 +143,7 @@ def apply_model_sam_2d(
     elif os.path.isfile(input_path):
         file_paths = [os.path.realpath(input_path)]
     else:
-        raise ValueError("Specify a viable path to an image or directory.")
+        raise ValueError("Specify an existing file or folder as input.")
 
     if save_folder is not None:
         os.makedirs(save_folder, exist_ok=True)
@@ -152,19 +152,19 @@ def apply_model_sam_2d(
     segmenter = get_amg(predictor, is_tiled=False, decoder=decoder)
 
     if use_prompts:
-        print("Evaluating images with two-phase prediction using prompts derived from first prediction.")
+        print("Segmenting B-scans in two phases, with prompts derived from the first phase.")
     else:
-        print("Evaluating images using single prediction.")
+        print("Segmenting B-scans in a single phase.")
 
     input_paths = {os.path.realpath(path) for path in file_paths}
-    for file_path in tqdm(file_paths, total=len(file_paths), desc="Segment images"):
+    for file_path in tqdm(file_paths, total=len(file_paths), desc="Segment B-scans"):
         image = read_volume(file_path)
         basename = os.path.splitext(os.path.basename(file_path))[0]
         if len(image) > 1:
             z_ids = range(len(image)) if slices is None else slices
             invalid = [z for z in z_ids if not 0 <= z < len(image)]
             if invalid:
-                raise ValueError(f"{file_path} has {len(image)} B-scans. Invalid slices: {invalid}.")
+                raise ValueError(f"{file_path} has {len(image)} B-scans. Invalid B-scan indices: {invalid}.")
             bscans = [(image[z], f"{basename}_{z}") for z in z_ids]
         else:
             bscans = [(image[0], basename)]

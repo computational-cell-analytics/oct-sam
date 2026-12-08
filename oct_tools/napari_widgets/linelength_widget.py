@@ -51,14 +51,12 @@ def df_to_png_bytes(df: pd.DataFrame, *, dpi: int = 200, fontsize: int = 10) -> 
 
 
 class LineLengthTableWidget(QWidget):
-    """
-    A napari widget that:
-    - Monitors a Shapes layer for lines.
-    - Automatically detects when lines are drawn.
-    - Calculates length in µm.
-    - Displays a table of all line lengths.
-    - Shows the table as a PNG preview.
-    - Outputs summary via napari info.
+    """A napari widget that:
+    - Monitors a napari Shapes layer for lines.
+    - Detects when a line changes.
+    - Calculates the length of each line in um.
+    - Shows a table of all line lengths as a PNG preview.
+    - Shows the number of lines and their total length in a napari notification.
     """
 
     def __init__(self, viewer: Viewer, voxel_size=VOXEL_SIZE[1:]):
@@ -76,11 +74,11 @@ class LineLengthTableWidget(QWidget):
         def monitor_lines(layer_name: str):
             self._layer_name = layer_name
 
-            # Disconnect previous event
+            # Disconnect the previous event
             if self._shape_layer:
                 self._shape_layer.events.data.disconnect(self._on_data_change)
 
-            # Check layer exists
+            # Check that the layer exists
             if layer_name not in self._viewer.layers:
                 if layer_name == "":
                     napari.utils.notifications.show_info("Please provide a layer name.")
@@ -95,11 +93,11 @@ class LineLengthTableWidget(QWidget):
 
             self._shape_layer = layer
 
-            # Connect to data change
+            # Connect to the data change
             self._shape_layer.events.data.connect(self._on_data_change)
 
             napari.utils.notifications.show_info(
-                f"Monitoring lines in '{layer_name}' with voxel size"
+                f"Monitoring lines in '{layer_name}' with pixel size"
                 f" ({voxel_size[0]:.3f}, {voxel_size[1]:.3f}) µm/pixel."
             )
 
@@ -124,27 +122,27 @@ class LineLengthTableWidget(QWidget):
         self.setLayout(layout)
 
     def _on_data_change(self, event):
-        """Callback triggered when shape layer data changes."""
+        """Callback for a data change in the Shapes layer."""
         layer = event.source
         shapes = layer.data
         shape_types = layer.shape_type
         voxel_size = self._voxel_size
 
-        # Collect all lines (type 1)
+        # Collect all lines (shape type "line")
         line_indices = [i for i, t in enumerate(shape_types) if t == "line"]
         if not line_indices:
-            self._img_label.setText("No lines found in the shape layer.")
+            self._img_label.setText("No lines found in the Shapes layer.")
             self._img_label.adjustSize()
             napari.utils.notifications.show_info("No lines detected.")
             return
 
-        # Compute length for each line
+        # Compute the length of each line
         results = []
         for idx in line_indices:
             points = shapes[idx]
             if len(points) < 2:
                 continue
-            # Euclidean distance between first and last point
+            # Euclidean distance between the first and the last point
             dist_x = np.abs(points[-1][0] - points[0][0])
             dist_y = np.abs(points[-1][1] - points[0][1])
             length_um = math.sqrt((dist_x * voxel_size[0]) ** 2 + (dist_y * voxel_size[1]) ** 2)
@@ -153,21 +151,21 @@ class LineLengthTableWidget(QWidget):
                 "Length (µm)": f"{length_um:.2f}",
             })
 
-        # Create DataFrame
+        # Create the DataFrame
         df = pd.DataFrame(results)
         df = df.round(2)
 
-        # Summary notification
+        # Summary notification: the number of lines and their total length
         total_lines = len(results)
         total_length_um = df["Length (µm)"].astype(float).sum()
         napari.utils.notifications.show_info(
-            f"Found {total_lines} line(s). Length of last line: {total_length_um:.2f} µm."
+            f"Found {total_lines} line(s). Total length: {total_length_um:.2f} µm."
         )
 
-        # Render table as PNG
+        # Render the table as PNG
         png_bytes = df_to_png_bytes(df, dpi=100, fontsize=8)
 
-        # Display in label
+        # Show it in the label
         pix = self._img_label.pixmap()
         if pix is None or pix.isNull():
             pix = QPixmap()

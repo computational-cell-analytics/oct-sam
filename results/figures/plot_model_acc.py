@@ -164,7 +164,7 @@ def plot_legend_acc(save_path):
     """Plot common legend for figure 2c.
 
     Args:
-        save_path: save path to save legend.
+        save_path: Output file for the legend.
     """
     # Colors
     color = [COLOR_P, COLOR_R, COLOR_F]  # , COLOR_T
@@ -182,7 +182,7 @@ def main():
         description="Generate plots for the figures for the OCT paper which show accuracy and Dice coefficients."
     )
     parser.add_argument("-f", "--figure_dir", type=str, required=True,
-                        help="Output directory for plots.")
+                        help="Output folder for the plots.")
     parser.add_argument("--plot", action="store_true")
     args = parser.parse_args()
 

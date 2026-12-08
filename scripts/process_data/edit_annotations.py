@@ -22,8 +22,8 @@ def edit_annotations(input_dir: str, output_dir: Optional[str] = None, label_ver
     """Edit the manual annotations in "labels/original" and write them to "labels/<label_version>".
 
     The steps fill holes, remove isolated fragments, fill the gaps between the layers and restrict the
-    labels to the image area. edit_v2 and edit_v3 also assign the layer IDs 1-7. If no column of a label
-    contains every layer, the layer IDs are unknown and the file gets no "labels/<label_version>".
+    labels to the B-scan area. edit_v2 and edit_v3 also assign the label IDs 1-7. If the label is empty,
+    the function cannot assign label IDs and the file gets no "labels/<label_version>".
     An existing "labels/<label_version>" is not replaced.
     The file `layer_overview.json` in the output folder lists the files for each number of layers in the
     original annotation.
@@ -58,7 +58,7 @@ def edit_annotations(input_dir: str, output_dir: Optional[str] = None, label_ver
         if "assign_layer_id" in steps:
             label = assign_layer_id(label)
             if label is None:
-                print(f"Skipping {h5_name}. No column contains every layer.")
+                print(f"Skipping {h5_name}. The label has no layer.")
                 skipped.append(h5_name)
                 continue
 
@@ -76,10 +76,10 @@ def edit_annotations(input_dir: str, output_dir: Optional[str] = None, label_ver
 def main():
     parser = argparse.ArgumentParser(
         description="Edit the manual annotations of H5 files: clean up the labels, fill the gaps between "
-        "the layers, restrict them to the image area and, from edit_v2, assign the layer IDs 1-7."
+        "the layers, restrict them to the B-scan area and, from edit_v2, assign the label IDs 1-7."
     )
     parser.add_argument("-i", "--input_dir", type=str, required=True,
-                        help="Folder with H5 files that contain 'image' and 'labels/original'.")
+                        help="Folder with H5 files that contain the keys 'image' and 'labels/original'.")
     parser.add_argument("-o", "--output_dir", type=str, default=None,
                         help="Output folder. Default: Edit the files in place.")
     parser.add_argument("-v", "--version", type=str, default="edit_v1", choices=list(EDIT_STEPS),

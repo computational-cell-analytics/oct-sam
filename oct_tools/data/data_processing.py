@@ -15,13 +15,13 @@ from oct_tools.data.data_reader import nifti_affine, read_bscan, read_nifti, rea
 from oct_tools.data.refine_annotations import binarize_layer_label
 
 DATASETS = ("hcms", "duke_dme", "umg_rp")
-# Pixel spacing (y, x) in um that the conversion writes into the NIfTI files. See doc/training_data.md.
+# Pixel size (y, x) in um that the conversion writes into the NIfTI files. See doc/training_data.md.
 SPACING = {
     "hcms": (3.87, 5.8),
     "duke_dme": (3.87, 11.33),
     "umg_rp": (3.87, 5.88),
 }
-# These B-scans miss layers.
+# These B-scans miss retinal layers.
 UMG_RP_EXCLUDED = ("RP122_2025_OS_z08", "RP041_2025_OD_z10")
 
 # Prefix of the legacy nnU-Net names of HCMS: hc = healthy control, ms = multiple sclerosis.
@@ -30,7 +30,7 @@ _SOURCES = {"hcms": "hcms", "duke": "duke_dme", "umgrp": "umg_rp"}
 
 
 class Sample(NamedTuple):
-    """One annotated B-scan.
+    """One B-scan with its label.
 
     `name` is the standard name, e.g. "hcms_hc_01_z00". The legacy names are the names of the earlier conversions
     for nnU-Net (e.g. "oct_11001_000") and for OCT-SAM (e.g. "hc01_spectralis_macula_v1_s1_R_000").
@@ -112,7 +112,7 @@ def umg_rp_source_name(name: str) -> str:
 
 
 def merge_photoreceptor_segments(label: np.ndarray) -> np.ndarray:
-    """Merge the 8 HCMS layers into the 7 layers of the models.
+    """Merge the 8 HCMS layers into the 7 retinal layers of the models.
 
     The outer photoreceptor segments (7) join the inner segments (6) as the ellipsoid zone, and the RPE moves
     from 8 to 7.
@@ -181,7 +181,7 @@ def _surfaces_to_label(control_pts: np.ndarray, shape: Tuple[int, int, int]) -> 
 
 
 def read_hcms(input_dir: str, merge_is_os: bool = True) -> Iterator[Sample]:
-    """Read the annotated B-scans of the HCMS dataset.
+    """Read the B-scans of the HCMS dataset.
 
     Publication: https://doi.org/10.1016/j.dib.2018.12.073
     Data: https://medic.rad.jhmi.edu/index.php?title=OCT_Data
@@ -270,7 +270,7 @@ def _load_duke_data(data: dict) -> Tuple[np.ndarray, np.ndarray]:
 
 
 def read_duke_dme(input_dir: str) -> Iterator[Sample]:
-    """Read the annotated B-scans of the Duke DME dataset.
+    """Read the B-scans of the Duke DME dataset.
 
     Publication: https://doi.org/10.1364/BOE.6.001172
     Data: https://people.duke.edu/~sf59/Chiu_BOE_2014_dataset.htm
@@ -303,14 +303,14 @@ def read_umg_rp(input_dir: str, label_key: str = "edit_v3") -> Iterator[Sample]:
     """Read the UMG-RP B-scans of a folder of H5 files.
 
     The file names must have the form "RP<id>_<year>_<eye>_z<slice>.h5", e.g. RP012_2023_OD_z08.h5.
-    The function skips the B-scans in `UMG_RP_EXCLUDED` and the files without the label.
+    The function skips the B-scans in `UMG_RP_EXCLUDED` and the files without the label key.
 
     Args:
         input_dir: Folder with the H5 files.
-        label_key: Label version in the H5 group "labels".
+        label_key: Key of the label under "labels/", e.g. "edit_v3".
 
     Yields:
-        One sample for each B-scan, with image and label as uint8.
+        One sample for each B-scan. The B-scan and the label are uint8.
     """
     paths = sorted(glob(os.path.join(input_dir, "*.h5")))
     # Convert all names first, so that an unknown name stops the conversion before it writes a file.
@@ -337,7 +337,7 @@ def read_dataset(
     label_key: str = "edit_v3",
     merge_is_os: bool = True,
 ) -> Iterator[Sample]:
-    """Read the B-scans of one dataset.
+    """Read the B-scans of one training dataset.
 
     Args:
         dataset: "hcms", "duke_dme" or "umg_rp".
@@ -376,18 +376,18 @@ def write_nnunet_case(
 
 
 def write_h5_sample(path: str, image: np.ndarray, label: np.ndarray, label_key: str = "masks") -> None:
-    """Write one B-scan as an H5 file with the datasets "image" and `label_key`.
+    """Write one B-scan as an H5 file with the keys "image" and `label_key`.
 
-    An existing file is replaced only if it holds no other datasets. This protects annotated H5 files.
+    An existing file is replaced only if it holds no other keys. This protects annotated H5 files.
 
     Raises:
-        ValueError: If `path` exists and holds other datasets.
+        ValueError: If `path` exists and holds other keys.
     """
     if os.path.exists(path):
         with h5py.File(path, "r") as f:
             other = sorted(set(f.keys()) - {"image", label_key.split("/")[0]})
         if other:
-            raise ValueError(f"{path} exists and holds the datasets {other}. Choose another output folder.")
+            raise ValueError(f"{path} exists and holds the keys {other}. Choose another output folder.")
     with h5py.File(path, "w") as f:
         f.create_dataset("image", data=image, compression="gzip")
         f.create_dataset(label_key, data=label, compression="gzip")
@@ -407,8 +407,8 @@ def prepare_dataset(
         samples: The B-scans, e.g. from `read_dataset`.
         output_dir: Output folder.
         output_format: "nnunet" writes NIfTI files into `imagesTr` and `labelsTr`.
-            "h5" writes one H5 file for each B-scan, with the label in the dataset "masks".
-        spacing: Pixel spacing (y, x) in um for the NIfTI files.
+            "h5" writes one H5 file for each B-scan, with the label in the key "masks".
+        spacing: Pixel size (y, x) in um for the NIfTI files.
         binary: Merge all retinal layers into the label 1.
         legacy_names: Use the legacy names of the output format instead of the standard names.
 

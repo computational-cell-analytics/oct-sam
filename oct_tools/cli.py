@@ -22,31 +22,31 @@ from oct_tools.postprocessing.postprocessing import DEFAULT_POSTPROCESS
 
 def interactive():
     parser = argparse.ArgumentParser(
-        description="Apply SAM model on a single or multiple slices of input data."
+        description="Segment a B-scan with OCT-SAM, correct it and measure it in napari."
     )
-    parser.add_argument("-i", "--input", required=True, help="Input image.")
+    parser.add_argument("-i", "--input", required=True, help="Input TIF, H5 or VOL file.")
     parser.add_argument("-o", "--output", required=True, help="Output folder.")
     parser.add_argument("-z", "--slices", nargs="+", type=int, default=[0],
-                        help="Slice(s) in z-direction. The first slice if taken by default.")
-    parser.add_argument("--model", required=True, help="The path to the segmentation model.")
+                        help="B-scans to open in a stack. Default: the first B-scan.")
+    parser.add_argument("--model", required=True, help="Path to the OCT-SAM checkpoint.")
     parser.add_argument("--precompute_segmentation", action="store_true",
-                        help="Pre-compute segmentation using prompts derived from SAM prediction.")
+                        help="Pre-compute the segmentation with prompts derived from the automatic SAM segmentation.")
     parser.add_argument("--postprocess_functions", nargs="+", type=str,
                         default=list(DEFAULT_POSTPROCESS),
                         help="Select and order post-processing functions: 'merge_horizontal', 'filter_thin',"
                         " 'filter_fragments', 'fill_gaps', 'assign_layer_id'."
                         " Use 'no' or 'none' for no post-processing.")
     parser.add_argument("--no_prompts", action="store_true",
-                        help="Do not use two-phase prediction with prompts but only single prediction.")
+                        help="Do not use the two-phase segmentation with prompts. Use a single phase.")
     parser.add_argument("--ref_position", type=int, default=None,
-                        help="Initial position on vertical axis of reference point for calculating layer thickness.")
+                        help="Initial x position (column) of the reference point for the layer thickness, in pixels.")
     parser.add_argument(
         "--more_info", action="store_true",
-        help="Display additional information (length, max_thickness, min_thickness, etc.) in measurement table.",
+        help="Display additional information (length, max_thickness, min_thickness, etc.) in the measurement table.",
     )
     parser.add_argument(
         "--color_style", type=str, default="custom", choices=["default", "custom", "random", "check"],
-        help="Label color scheme for napari: 'default', 'custom', or 'random'.",
+        help="Label color scheme for napari: 'default', 'custom', 'random' or 'check'.",
     )
 
     args = parser.parse_args()
@@ -65,26 +65,25 @@ def interactive():
 
 def metrics():
     parser = argparse.ArgumentParser(
-        description="Calculate OCT-metrics for 2D segmentation. "
-        "The specific layer thickness can be calculated at a reference position on the horizontal axis. "
-        "An ETDRS grid can be created for a given fovea position."
+        description="Measure a segmentation without napari. Write a TSV or XLSX file. "
+        "The thickness at a reference point and the ETDRS-like areas around a fovea point are optional."
     )
     parser.add_argument("-i", "--input", type=str, required=True, help="Input segmentation in TIF or H5 format.")
     parser.add_argument("-z", "--slice", type=int, default=None,
                         help="B-scan to measure in a stack. A file with a single B-scan needs no index.")
     parser.add_argument("-o", "--output", type=str, default=None,
-                        help="Output path. Supports 'tsv' and 'xlsx' as file extensions.")
+                        help="Output file. The extension, tsv or xlsx, sets the format.")
     parser.add_argument("-v", "--voxel_size", type=float, nargs="+",
                         default=[3.87166976, 5.8814],
-                        help="Voxel size of the 2D input in micrometer, as (vertical, horizontal). "
-                        "Vertical is across the retinal layers, horizontal is along them. "
+                        help="Pixel size in um, as: axial lateral. "
+                        "Axial is across the retinal layers, lateral is along them. "
                         "A single value is used for both axes.")
     parser.add_argument("--ref_position", type=float, default=None,
-                        help="Initial position on vertical axis of reference point for calculating layer thickness.")
+                        help="Initial x position (column) of the reference point for the layer thickness, in pixels.")
     parser.add_argument("--fovea", type=float, default=None,
-                        help="Position of foveal point on vertical axis for calculating area of ETDRS grid.")
+                        help="x position (column) of the fovea point for the ETDRS-like areas, in pixels.")
     parser.add_argument("--etdrs_grid", type=str, default=None,
-                        help="File path to export ETDRS grid.")
+                        help="Output TIF file for the ETDRS-like grid.")
 
     args = parser.parse_args()
 
@@ -99,21 +98,21 @@ def metrics():
 
 def apply_sam():
     parser = argparse.ArgumentParser(
-        description="Segment a TIF, H5 or VOL file, or all of these files in a folder, with OCT-SAM."
+        description="Segment TIF, H5 or VOL files with OCT-SAM without napari."
     )
     parser.add_argument("-i", "--input", type=str, required=True,
-                        help="Input directory, which contains files in TIF, H5 or VOL format, or a specific file path.")
+                        help="TIF, H5 or VOL file, or a folder of these files.")
     parser.add_argument("-z", "--slices", nargs="+", type=int, default=None,
                         help="B-scans to segment in a stack. Default: all B-scans.")
     parser.add_argument("-m", "--model", type=str, required=True,
-                        help="The path to the segmentation model.")
+                        help="Path to the OCT-SAM checkpoint.")
     parser.add_argument("-o", "--output", type=str, required=True,
-                        help="Output directory.")
+                        help="Output folder.")
     parser.add_argument("--output_extension", type=str, default="tif", choices=["tif", "h5"],
-                        help="File extension for output. Either 'tif' or 'h5'. Default: tif")
-    parser.add_argument("-f", "--force", action="store_true", help="Forcefully overwrite output.")
+                        help="File extension of the segmentations: 'tif' or 'h5'. Default: tif")
+    parser.add_argument("-f", "--force", action="store_true", help="Overwrite existing output.")
     parser.add_argument("--no_prompts", action="store_true",
-                        help="Do not use two-phase prediction with prompts but only single prediction.")
+                        help="Do not use the two-phase segmentation with prompts. Use a single phase.")
     parser.add_argument("--postprocess_functions", nargs="+", type=str,
                         default=list(DEFAULT_POSTPROCESS),
                         help="Select and order post-processing functions: 'merge_horizontal', 'filter_thin',"
@@ -136,18 +135,19 @@ def apply_sam():
 
 def apply_nnunet():
     parser = argparse.ArgumentParser(
-        description="Apply nnU-Net on an image file or on all images in a folder. Outputs segmentations in TIF format."
+        description="Segment a TIF, H5 or VOL file, or a folder of these files, with nnU-Net. "
+        "The segmentations are TIF files."
     )
     parser.add_argument("-i", "--input", type=str, required=True,
-                        help="Image file, or directory of images, in TIF, H5 or VOL format.")
+                        help="TIF, H5 or VOL file, or a folder of these files.")
     parser.add_argument("-o", "--output", type=str, required=True,
-                        help="Segmentation TIF file for a file input. Output directory for a directory input.")
+                        help="Segmentation TIF file for a file input. Output folder for a folder input.")
     parser.add_argument("-m", "--env_manager", type=str, default="micromamba",
                         help="Environment manager, e.g. micromamba or conda. Default: micromamba")
     parser.add_argument("-n", "--env_nnunet", type=str, default="nnunet",
                         help="Environment name with nnU-Net installed. Default: nnunet")
     parser.add_argument("-d", "--dataset_id", type=str, default="001",
-                        help="nnU-Net dataset ID (zero-padded). Default: 001")
+                        help="nnU-Net dataset ID, zero-padded. Default: 001")
     parser.add_argument("-c", "--configuration", type=str, default="2d",
                         help="nnU-Net configuration (e.g. '2d', '3d_fullres'). Default: 2d")
     parser.add_argument("-f", "--fold", type=int, default=0,
@@ -174,18 +174,18 @@ def apply_nnunet():
 
 def retrain_nnunet():
     parser = argparse.ArgumentParser(
-        description="Fine-tune a trained nnU-Net model on images and corrected labels. "
-        "The new model has the labels of the pretrained model."
+        description="Fine-tune an nnU-Net model on corrected labels. "
+        "The new model has the label IDs of the pretrained model."
     )
     parser.add_argument("-i", "--input", type=str, required=True,
-                        help="Input directory containing images in TIF, H5 or VOL format.")
+                        help="Folder with the TIF, H5 or VOL files.")
     parser.add_argument("-l", "--labels", type=str, required=True,
-                        help="Directory containing the corrected labels in TIF or H5 format. The label IDs must be "
-                        "IDs of the pretrained model. For a binary model, every value above 0 is foreground.")
+                        help="Folder with the corrected labels in TIF or H5 format. The label IDs must be "
+                        "label IDs of the pretrained model. For a binary model, every value above 0 is foreground.")
     parser.add_argument("-p", "--pretrained_id", type=str, required=True,
                         help="nnU-Net dataset ID of the pretrained model, e.g. 013.")
     parser.add_argument("-d", "--dataset_id", type=str, required=True,
-                        help="nnU-Net dataset ID of the retrained model. It must not exist.")
+                        help="nnU-Net dataset ID of the new model. The ID must not exist.")
     parser.add_argument("-m", "--env_manager", type=str, default="micromamba",
                         help="Environment manager, e.g. micromamba or conda. Default: micromamba")
     parser.add_argument("-n", "--env_nnunet", type=str, default="nnunet",
@@ -193,7 +193,7 @@ def retrain_nnunet():
     parser.add_argument("-c", "--configuration", type=str, default="2d",
                         help="nnU-Net configuration. Default: 2d")
     parser.add_argument("-f", "--fold", type=int, default=0,
-                        help="Fold index of the pretrained and the retrained model. Default: 0")
+                        help="Fold of the pretrained model and of the new model. Default: 0")
     parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda", "mps"],
                         help="Compute device for nnU-Net. Default: cuda")
     parser.add_argument("-tr", "--trainer", type=str, default="nnUNetTrainer",
@@ -220,19 +220,19 @@ def retrain_nnunet():
 
 def eval_segmentation():
     parser = argparse.ArgumentParser(
-        description="Evaluate segmentation performance on all images in a folder. "
-        "Evaluates image and label data in H5 format and segmentation data in TIF format."
+        description="Compare segmentations with labels: precision, recall, F1 score, symmetric best Dice score. "
+        "The folder with the labels has H5 files. The folder with the segmentations has TIF files."
     )
     parser.add_argument("-d", "--data_dir", type=str, required=True,
-                        help="Directory containing images and labels in H5 format.")
+                        help="Folder with the B-scans and labels in H5 files.")
     parser.add_argument("-s", "--seg_dir", type=str, required=True,
-                        help="Directory containing segmentation in TIF format.")
+                        help="Folder with the segmentations in TIF files.")
     parser.add_argument("--nnunet", action="store_true",
-                        help="Check for nnU-Net inference format.")
+                        help="Expect the file names of the nnU-Net segmentations.")
     parser.add_argument("--label_key", type=str, default="original",
-                        help="Key for labels stored in H5 format.")
+                        help="Key of the label under 'labels/' in H5 files. Default: original")
     parser.add_argument("--json", type=str, default=None,
-                        help="Output path for JSON dictionary documenting performance.")
+                        help="Output JSON file for the scores.")
 
     args = parser.parse_args()
 
@@ -247,17 +247,17 @@ def eval_segmentation():
 
 def export_annotations():
     parser = argparse.ArgumentParser(
-        description="Export B-scans together with their annotation as a single file, "
-        "so that they can be reviewed without napari."
+        description="Export a B-scan and its segmentation as an ImageJ TIF or an RGB overlay. "
+        "Others can review the result without napari."
     )
-    parser.add_argument("-i", "--img", required=True, help="Image path.")
-    parser.add_argument("-s", "--seg", required=True, help="Segmentation path.")
+    parser.add_argument("-i", "--img", required=True, help="TIF, H5 or VOL file with the B-scans.")
+    parser.add_argument("-s", "--seg", required=True, help="Segmentation file in TIF or H5 format.")
     parser.add_argument("-o", "--output", required=True,
                         help="Output file. A TIF holds a whole stack, a PNG only a single B-scan.")
     parser.add_argument("-z", "--slices", nargs="+", type=int, default=None,
-                        help="Slice(s) in z-direction. All slices are taken by default.")
+                        help="B-scans to export in a stack. Default: all B-scans.")
     parser.add_argument("--mode", type=str, default="composite", choices=["composite", "rgb"],
-                        help="'composite' writes a two-channel ImageJ TIF in which the annotation can be "
+                        help="'composite' writes a two-channel ImageJ TIF in which the segmentation can be "
                         "switched off. 'rgb' writes a flat overlay for any image viewer.")
     parser.add_argument(
         "--color_style", type=str, default="custom", choices=["default", "custom"],
@@ -278,22 +278,22 @@ def export_annotations():
 
 def measure():
     parser = argparse.ArgumentParser(
-        description="Measure segmentation metrics using napari."
+        description="Measure a B-scan and its segmentation in napari."
     )
-    parser.add_argument("-i", "--img", required=True, help="Image path.")
-    parser.add_argument("-s", "--seg", required=True, help="Segmentation path.")
+    parser.add_argument("-i", "--img", required=True, help="TIF, H5 or VOL file with the B-scan.")
+    parser.add_argument("-s", "--seg", required=True, help="Segmentation file in TIF or H5 format.")
     parser.add_argument("-o", "--output", required=True, help="Output folder.")
     parser.add_argument("-z", "--slice", type=int, default=0,
-                        help="Slice in z-direction. The first slice if taken by default.")
+                        help="B-scan to measure in a stack. Default: the first B-scan.")
     parser.add_argument("--ref_position", type=int, default=None,
-                        help="Initial position on vertical axis of reference point for calculating layer thickness.")
+                        help="Initial x position (column) of the reference point for the layer thickness, in pixels.")
     parser.add_argument(
         "--more_info", action="store_true",
-        help="Display additional information (length, max_thickness, min_thickness, etc.) in measuremnt table.",
+        help="Display additional information (length, max_thickness, min_thickness, etc.) in the measurement table.",
     )
     parser.add_argument(
         "--color_style", type=str, default="custom", choices=["default", "custom", "random", "check"],
-        help="Label color scheme for napari: 'default', 'custom', or 'random'.",
+        help="Label color scheme for napari: 'default', 'custom', 'random' or 'check'.",
     )
 
     args = parser.parse_args()
@@ -311,20 +311,20 @@ def measure():
 
 def measure_binary():
     parser = argparse.ArgumentParser(
-        description="Measure the retina thickness of binary segmentations of 2D B-scans. "
-        "Writes the mean, standard deviation, median, minimum and maximum thickness of each B-scan "
-        "as one row of an Excel workbook."
+        description="Measure the retinal thickness of binary segmentations. Write an XLSX file. "
+        "The file has one row for each B-scan, with the mean, standard deviation, median, "
+        "minimum and maximum thickness."
     )
     parser.add_argument("-i", "--img", required=True,
-                        help="Image TIF file, or directory of image TIF files.")
+                        help="TIF file with a B-scan, or a folder of these files.")
     parser.add_argument("-s", "--seg", required=True,
-                        help="Segmentation TIF file, or directory of segmentation TIF files with the file names "
-                        "of the images. Every value above 0 is retina.")
+                        help="Segmentation TIF file, or a folder of segmentation TIF files with the file names "
+                        "of the B-scans. Every value above 0 is retina.")
     parser.add_argument("-o", "--output", required=True,
-                        help="Output Excel file (.xlsx). If the file exists, the rows of the measured images are "
+                        help="Output XLSX file. If the file exists, the rows of the measured B-scans are "
                         "replaced and all other rows stay.")
     parser.add_argument("-a", "--axial_size", type=float, default=VOXEL_SIZE[1],
-                        help=f"Axial pixel size in micrometer, across the retina. Default: {VOXEL_SIZE[1]}")
+                        help=f"Axial pixel size in um, across the retina. Default: {VOXEL_SIZE[1]}")
 
     args = parser.parse_args()
 
@@ -338,7 +338,7 @@ def measure_binary():
 
 def open_labels():
     parser = argparse.ArgumentParser(
-        description="Open one or more segmentation files in napari with a custom label color map."
+        description="Show segmentations in napari with the layer colors."
     )
     parser.add_argument(
         "files", nargs="+",
@@ -346,15 +346,15 @@ def open_labels():
     )
     parser.add_argument(
         "-i", "--image", type=str, default=None,
-        help="Image file in TIF, H5 or VOL format, shown under the segmentations.",
+        help="TIF, H5 or VOL file with the B-scan, shown under the segmentations.",
     )
     parser.add_argument(
         "--color_style", type=str, default="custom", choices=["default", "custom", "random", "check"],
-        help="Initial label color scheme: 'default', 'custom', or 'random'.",
+        help="Initial label color scheme: 'default', 'custom', 'random' or 'check'.",
     )
     parser.add_argument(
         "--slice", type=int, default=0,
-        help="Slice index for stacks (default: 0).",
+        help="B-scan to show in a stack. Default: 0.",
     )
 
     args = parser.parse_args()
@@ -382,11 +382,11 @@ def open_labels():
 
 def convert_vol():
     parser = argparse.ArgumentParser(
-        description="Convert a Heidelberg Heyex VOL file, or all VOL files in a folder, into TIF stacks (z, y, x)."
+        description="Convert Heidelberg Heyex VOL files into TIF stacks (z, y, x)."
     )
-    parser.add_argument("-i", "--input", required=True, help="VOL file, or directory of VOL files.")
+    parser.add_argument("-i", "--input", required=True, help="VOL file, or a folder of VOL files.")
     parser.add_argument("-o", "--output", required=True,
-                        help="Output TIF file (.tif or .tiff) for a VOL file. Any other path is an output directory.")
+                        help="Output TIF file (.tif or .tiff) for a VOL file. Any other path is an output folder.")
 
     args = parser.parse_args()
 

@@ -5,14 +5,15 @@ from oct_tools.analysis.eval_thickness_measurement import eval_thickness_nnunet_
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Evaluate nnU-Net segmentation by comparing it to manually determined layer thicknesses."
+        description="Compare nnU-Net segmentations with manual layer thickness measurements."
     )
 
-    parser.add_argument("-m", "--measurement", type=str, required=True)
+    parser.add_argument("-m", "--measurement", type=str, required=True,
+                        help="JSON file with the manual layer thicknesses.")
     parser.add_argument("-i", "--nnunet_dir", type=str, required=True,
-                        help="Directory with nnU-Net inferences.")
+                        help="Folder with the NIfTI segmentations of nnU-Net.")
     parser.add_argument("-o", "--output", type=str, required=True,
-                        help="Output JSON with errors.")
+                        help="Output JSON file with the errors.")
 
     args = parser.parse_args()
 

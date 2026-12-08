@@ -6,26 +6,28 @@ from skimage.segmentation import watershed
 
 from oct_tools.data.refine_annotations import assign_layer_id as _assign_layer_id
 
-# Default post-processing chain. "assign_layer_id" must stay last: it derives the layer IDs from
+# Default post-processing chain. "assign_layer_id" must stay last: it derives the label IDs from
 # the spatial order of the segments, so merging and filtering have to run first.
 DEFAULT_POSTPROCESS = ["merge_horizontal", "filter_thin", "filter_fragments", "assign_layer_id"]
 
-# Pieces of one layer never share a column. An ID that shares more than this fraction of its columns
-# with a merge group belongs to another layer. The tolerance allows staggered ends at a layer break.
+# Pieces of one retinal layer never share a column. A label ID that shares more than this fraction of its
+# columns with a merge group belongs to another layer. The tolerance allows staggered ends at a layer break.
 _MAX_MERGE_OVERLAP = 0.1
 
 
 def get_instance_stats(
     mask: np.ndarray,
 ) -> dict:
-    """ Creates a dictionary with measurements for a segmentation mask.
+    """Measure every label ID of a segmentation.
+
+    The names x and y follow the array axes: x is the row index and y is the column index.
 
     Args:
-        mask: Segmentation labels.
+        mask: Segmentation of one B-scan.
 
     Returns:
-        Dictionary for every index:
-            id -> {
+        Dictionary for every label ID:
+            label ID -> {
                 'xmin', 'xmax', 'ymin', 'ymax', 'xc', 'yc',
                 'height', 'width', 'coords', 'area'
             }
@@ -53,18 +55,18 @@ def find_anchor_segments(
     width: int,
     tolerance: float = 0.05,
 ) -> List[int]:
-    """Find segmentation instances, which span the whole y-dimension.
-    These are referred to as "anchors" and act as references to other segmentation IDs
-    which may be broken and could be merged.
+    """Find the label IDs that span the whole width of the B-scan.
+    These are the "anchor segments". They are references for other label IDs
+    that may be broken and could be merged.
 
     Args:
-        stats: Measurements for each segmentation id.
-        width: Width of segmentation.
-        tolerance: Margin of error for segmentations which do not span the whole length.
+        stats: Measurements for each label ID, from `get_instance_stats`.
+        width: Width of the segmentation in pixels.
+        tolerance: Fraction of the width that an anchor segment may miss at each end.
 
     Returns:
-        List of indexes for segmentation instances which span the whole y-dimension.
-            They can act as a reference for the order of layers in x-dimension.
+        Label IDs of the anchor segments, from top to bottom.
+            They are references for the order of the layers in axial direction.
     """
     anchors = []
     full_ymax = width - 1
@@ -73,7 +75,7 @@ def find_anchor_segments(
         if s['ymin'] <= margin and s['ymax'] >= full_ymax - margin:
             anchors.append(sid)
 
-    # sort anchors from top to bottom
+    # Sort the anchor segments from top to bottom
     if len(anchors) != 0:
         anchors_xc = [stats[sid]["xc"] for sid in anchors]
         anchors_xc, anchors = zip(*sorted(zip(anchors_xc, anchors)))
@@ -82,13 +84,13 @@ def find_anchor_segments(
 
 
 def most_frequent_index(lst: List[int]) -> int:
-    """Return the most frequent index in a list.
+    """Return the most frequent value in a list.
 
     Args:
-        lst: List containing integers.
+        lst: List of integers.
 
     Returns:
-        Most frequent element of list.
+        Most frequent value, or None for an empty list.
     """
     counts = {}
     for num in lst:
@@ -102,11 +104,14 @@ def order_ids_for_offset(
     ids: List[int],
     offset_dic: dict,
 ) -> dict:
-    """Order indexes of (potentially) broken segmentation instances according to their offset.
-    The offset dictionary is given for a specific anchor.
+    """Group label IDs by their offset to an anchor segment.
 
     Args:
-        ids: List of indexes for a group of segmentation instances.
+        ids: Label IDs of one group.
+        offset_dic: Dictionary from label ID to offset in relation to the anchor segment.
+
+    Returns:
+        Dictionary from offset to the list of label IDs with this offset.
     """
     order_dic = {}
     for idx in ids:
@@ -122,28 +127,27 @@ def group_ids_into_layers(
     seg: np.ndarray,
     anchors: List[int],
 ) -> dict:
-    """Group segmentation IDs into different layers.
-    The division into groups is based on the position in x-dimension
-    relative to the anchor layers.
-    1) Create dictionary assigning offset of other IDs in relation to anchor layers.
-    2) Take most frequent offset value.
-    3) Order IDs from top to bottom into layers.
-    4) Re-assign keys and remove empty layers.
-    5) Group IDs with same offset into nested lists.
+    """Group label IDs into retinal layers.
+    The grouping uses the axial position of each label ID relative to the anchor segments.
+    1) Create a dictionary with the offset of other label IDs in relation to the anchor segments.
+    2) Take the most frequent offset.
+    3) Order the label IDs from top to bottom into layers.
+    4) Re-assign the keys and remove empty layers.
+    5) Group label IDs with the same offset into nested lists.
 
     Args:
-        seg: Segmentation.
-        anchors: List of IDs of "anchor" segmentation instances which cover the whole y-dimension.
+        seg: Segmentation of one B-scan.
+        anchors: Label IDs of the anchor segments, which span the whole width of the B-scan.
 
     Returns:
-        Dictionary of filtered segments.
+        Dictionary from layer order, top to bottom, to the label IDs of the layer.
     """
     height, width = seg.shape
     id_relations = {}
     for a in anchors:
         id_relations[a] = {}
 
-    # 1) Assign offset to other indexes based on relation to anchor layers.
+    # 1) Assign the offset of other label IDs in relation to the anchor segments.
     for x in range(width):
         col = seg[:, x]
         col = list(dict.fromkeys(list(col)))
@@ -160,28 +164,28 @@ def group_ids_into_layers(
                         else:
                             id_relations[a][idx] = [offset]
 
-    # 2) Set most frequent offset as value.
+    # 2) Set the most frequent offset as value.
     for a in anchors:
         for key in id_relations[a].keys():
             id_relations[a][key] = most_frequent_index(id_relations[a][key])
 
-    # 3) Order IDs into layers.
+    # 3) Order the label IDs into layers.
     id_segments = {}
     for i in range(2 * len(anchors) + 1):
         id_segments[i] = []
-        # anchor layer
+        # anchor segment
         if i % 2 == 1:
             id_segments[i] = [anchors[i // 2]]
 
-        # before first anchor layer
+        # before the first anchor segment
         elif i == 0:
             id_segments[0] = [k for k in id_relations[anchors[0]].keys() if id_relations[anchors[0]][k] < 0]
 
-        # after last anchor layer
+        # after the last anchor segment
         elif i == 2 * len(anchors):
             id_segments[i] = [k for k in id_relations[anchors[-1]].keys() if id_relations[anchors[-1]][k] > 0]
 
-        # between two anchor layers
+        # between two anchor segments
         else:
             anchor_above = anchors[(i - 1) // 2]
             anchor_below = anchors[(i + 1) // 2]
@@ -189,7 +193,7 @@ def group_ids_into_layers(
             ids_above_lower = [k for k in id_relations[anchor_below].keys() if id_relations[anchor_below][k] < 0]
             id_segments[i] = list(set(ids_above_lower).intersection(set(ids_below_upper)))
 
-    # 4) Re-assign keys and remove empty layers.
+    # 4) Re-assign the keys and remove empty layers.
     filtered_layers = {}
     count = 0
     for stage, ids in id_segments.items():
@@ -197,7 +201,7 @@ def group_ids_into_layers(
             filtered_layers[count] = ids
             count += 1
 
-    # 5) Group IDs with same offset into nested lists.
+    # 5) Group label IDs with the same offset into nested lists.
     for (key, ids) in filtered_layers.items():
         if len(ids) > 1:
             order_dic = order_ids_for_offset(ids, id_relations[anchors[0]])
@@ -208,18 +212,14 @@ def group_ids_into_layers(
 
 
 def flatten_layer_dic(layer_dic: dict) -> List[List[int]]:
-    """Flatten dictionary containing layers with IDs.
-    Nested lists will be individual groups.
+    """Flatten the layer dictionary into groups of label IDs.
+    Each nested list becomes one group.
 
     Args:
-        layer_dic: Dictionary containing IDs for different layers.
+        layer_dic: Dictionary from layer order to label IDs, from `group_ids_into_layers`.
 
     Returns:
-
-    :param segment_dic: Description
-    :type segment_dic: dict
-    :return: Description
-    :rtype: List[List[int]]
+        List of groups. A group is a list of label IDs.
     """
     group_ids = []
     for key, seg_group in layer_dic.items():
@@ -240,16 +240,17 @@ def next_horizontal(
     stats: dict,
     margin: int = 10,
 ) -> Optional[int]:
-    """Identify next horizontal ID by checking position in y-dimension.
+    """Find the label ID of the next segment along the lateral axis.
+    The next segment starts where the segment of `check_id` ends.
 
     Args:
-        check_id: Segmentation ID to be matched.
-        ids_sorted: List of IDs sorted by central y-position.
-        stats: Measurement dictionary for segmentation IDs.
+        check_id: Label ID to be matched.
+        ids_sorted: Label IDs sorted by their central column.
+        stats: Measurements for each label ID.
         margin: Margin in pixels for overlap.
 
     Returns:
-        ID of matched segmentation.
+        Label ID of the next segment, or None.
     """
     if len(ids_sorted) == 1:
         return None
@@ -266,14 +267,14 @@ def match_layers_horizontally(
     layer_dic: dict,
     stats: dict,
 ) -> List[List[int]]:
-    """Match segmentation IDs within a layer based on horizontal position.
+    """Match the label IDs of a layer by their lateral position.
 
     Args:
-        layer_dic: Dictionary containing segmentation IDs. Keys represent the order from top to bottom.
-        stats: Measurements for segmentation IDs.
+        layer_dic: Dictionary with label IDs. The keys are the order from top to bottom.
+        stats: Measurements for each label ID.
 
     Returns:
-        Nested list for grouped IDs. All segmentation instances for IDs within a nested list will be combined.
+        Nested list of grouped label IDs. The label IDs of one nested list are combined.
     """
     group_ids = []
     for key, seg_group in layer_dic.items():
@@ -311,18 +312,18 @@ def combine_grouped_ids(
     group_ids: List[List[int]],
     stats: dict,
 ) -> Tuple[np.ndarray, List[List[int]]]:
-    """Combine grouped IDs to have the same segmentation ID.
-    The segmentation ID of the largest component is kept.
-    IDs that share columns are different layers and stay separate.
+    """Combine the label IDs of each group into one label ID.
+    The label ID of the largest component is kept.
+    Label IDs that share columns are different layers and stay separate.
 
     Args:
-        seg: Segmentation.
-        group_ids: List of segmentation IDs.
-        stats: Measurements for segmentation IDs.
+        seg: Segmentation of one B-scan.
+        group_ids: Groups of label IDs.
+        stats: Measurements for each label ID.
 
     Returns:
-        Segmentation with combined instances.
-        Grouped IDs with updated IDs after merging.
+        Segmentation with combined label IDs.
+        Groups of label IDs after the merge.
     """
     for num, gr in enumerate(group_ids):
         if len(gr) > 1:
@@ -348,16 +349,16 @@ def merge_segmentation_horizontally(
     anchor_tolerance: float = 0.05,
     matching_method: str = "offset",
 ) -> np.ndarray:
-    """Check segmentation IDs for disconnected instances.
-    Combine multiple instances in the same horizontal layer.
+    """Merge the disconnected pieces of one retinal layer.
+    The function combines the label IDs that lie in the same layer.
 
     Args:
         seg: Input segmentation.
-        anchor_tolerance: Tolerance for the length of anchor layers, which span the entire y-dimension.
-        matching_method: Method for matching disconnected segmentation IDs. Either "offset" or "y_position".
+        anchor_tolerance: Fraction of the width that an anchor segment may miss at each end.
+        matching_method: Method for matching disconnected label IDs. Either "offset" or "y_position".
 
     Returns:
-        Segmentation with combined IDs.
+        Segmentation with combined label IDs.
     """
     h, w = seg.shape
 
@@ -367,7 +368,7 @@ def merge_segmentation_horizontally(
     anchors = []
     anchors = find_anchor_segments(stats, w, tolerance=anchor_tolerance)
     if len(anchors) == 0:
-        print("Could not find any anchor layer. Skipping horizontal merging.")
+        print("Could not find any anchor segment. Skipping the merge.")
         return seg
 
     layer_dic = group_ids_into_layers(seg, anchors)
@@ -384,23 +385,22 @@ def merge_segmentation_horizontally(
 
 
 def assign_layer_ids(seg: np.ndarray) -> np.ndarray:
-    """Reassign instance label IDs to match the canonical LAYER_MAPPING.
+    """Reassign the label IDs to match the canonical LAYER_MAPPING.
 
-    Uses the spatial order of segments (top to bottom) and the number of
-    detected layers to remap arbitrary instance IDs to the fixed IDs defined
-    in ``oct_tools.layer_information.LAYER_MAPPING`` (RNFL=1 … RPE=7).
-    If the layer order cannot be determined, the segmentation is returned
-    unchanged with a warning.
+    The function uses the order of the segments from top to bottom and the number of
+    detected layers. It maps the arbitrary label IDs to the fixed label IDs in
+    ``oct_tools.layer_information.LAYER_MAPPING`` (RNFL=1 ... RPE=7).
+    If it cannot find the layer order, it returns the segmentation unchanged and prints a warning.
 
     Args:
-        seg: Integer-labeled segmentation mask.
+        seg: Integer segmentation of one B-scan.
 
     Returns:
-        Segmentation with relabeled layer IDs.
+        Segmentation with the new label IDs.
     """
     result = _assign_layer_id(seg.copy())
     if result is None:
-        print("Warning: could not determine layer order — label IDs left unchanged.")
+        print("Warning: could not determine the layer order. The label IDs stay unchanged.")
         return seg
     return result
 
@@ -414,28 +414,28 @@ def postprocess_segmentation(
     matching_method: str = "offset",
     verbose: bool = True,
 ) -> np.ndarray:
-    """Post-process segmentation iteratively with multiple functions.
-    The order and selection of the functions are determined by the parameter "postprocess_functions".
-    "merge_horizontal": Merge disconnected segmentation instances along horizontal layers.
-    "filter_thin": Filter segmentation instances which are thinner than a given minimal pixel value.
-    "filter_fragments": Filter connected components much smaller than the largest one of the same label.
-    "fill_gaps": Fill gaps within holes not connected to the upper or lower background via watershed.
-    "assign_layer_id": Remap the instance IDs to the canonical layer IDs 1-7.
+    """Post-process a segmentation with a chain of functions.
+    The parameter "postprocess_functions" sets the selection and the order of the functions.
+    "merge_horizontal": Merge the disconnected pieces of one retinal layer.
+    "filter_thin": Remove label IDs that are thinner than the minimum thickness.
+    "filter_fragments": Remove connected components that are much smaller than the largest one with the same label ID.
+    "fill_gaps": Fill gaps that do not connect to the upper or lower background, with a watershed.
+    "assign_layer_id": Map the label IDs to the label IDs 1-7 of the retinal layers.
 
     Args:
-        seg: Segmentation.
-        img: Image.
-        postprocessing_functions: List of functions. Post-processing will be performed in the given order.
-        min_thickness: Minimal thickness of layers for "filter_thin"-method.
-        min_fragment_fraction: Minimal relative component size for "filter_fragments"-method.
-        matching_method: Method for matching disconnected segmentation IDs for "merge_horizontal"-method.
+        seg: Segmentation of one B-scan.
+        img: The B-scan.
+        postprocess_functions: Names of the functions. The chain runs in the given order.
+        min_thickness: Minimum thickness in pixels for "filter_thin".
+        min_fragment_fraction: Minimum relative component size for "filter_fragments".
+        matching_method: Method for matching disconnected label IDs for "merge_horizontal".
             Either "offset" or "y_position".
-        verbose: Whether to print post-processing info.
+        verbose: Print the name of each function that runs.
 
     Returns:
         Post-processed segmentation.
     """
-    # Define the mapping of postprocessing methods to their corresponding functions and parameters
+    # Map each post-processing method to its function and parameters
     method_map = {
         "merge_horizontal": {
             "func": merge_segmentation_horizontally,
@@ -475,11 +475,11 @@ def postprocess_segmentation(
             requires_img = method_config["requires_img"]
             params = method_config["params"]
 
-            # Print a message for logging
+            # Log the method
             if verbose:
                 print(f"Applying post-processing method: {method}")
 
-            # Call the function with the appropriate arguments
+            # Call the function. Only some functions need the B-scan.
             if requires_img:
                 seg = func(seg, img, **params)
             else:
@@ -494,11 +494,12 @@ def filter_min_thickness(
     seg: np.ndarray,
     min_thickness: int = 5,
 ) -> np.ndarray:
-    """Filter out segmentation instances which are thinner than a given value.
+    """Remove the label IDs that are thinner than the minimum thickness.
+    The thickness of a label ID is its maximum thickness in any column.
 
     Args:
-        seg: Integer labeled segmentation mask.
-        min_thickness: Minimal thickness in px.
+        seg: Integer segmentation of one B-scan.
+        min_thickness: Minimum thickness in pixels.
 
     Returns:
         Filtered segmentation.
@@ -524,16 +525,16 @@ def filter_fragments(
     seg: np.ndarray,
     min_fraction: float = 0.1,
 ) -> np.ndarray:
-    """Remove connected components that are much smaller than the largest one of the same label.
+    """Remove connected components that are much smaller than the largest one with the same label ID.
 
     A layer that fades out laterally, like the EZ in RP, leaves scattered fragments beyond its
     two lateral end points. They inflate the area and dilute the thickness statistics of that
-    layer. Only components of at least min_fraction of the largest component are kept.
+    layer. The function keeps only components of at least min_fraction of the largest component.
 
     Args:
-        seg: Integer labeled segmentation mask.
-        min_fraction: Minimal size of a component relative to the largest component of the
-            same label.
+        seg: Integer segmentation of one B-scan.
+        min_fraction: Minimum size of a component relative to the largest component with the
+            same label ID.
 
     Returns:
         Filtered segmentation.
@@ -559,12 +560,12 @@ def fill_gaps_watershed(
     img: np.ndarray,
     max_label_size: int = 10000,
 ) -> np.ndarray:
-    """Use morphological watershed to fill gaps between segmentation instances.
+    """Use morphological watershed to fill gaps between label IDs.
 
     Args:
-        seg: Integer labeled segmentation mask.
-        img: Grayscale image used as topography.
-        max_label_size: Maximal label size. Instances with more occurences are filtered out.
+        seg: Integer segmentation of one B-scan.
+        img: The B-scan, used as topography.
+        max_label_size: Maximal label size. Instances with more occurrences are filtered out.
 
     Returns:
         Filtered segmentation.
@@ -574,7 +575,7 @@ def fill_gaps_watershed(
     if not gaps.any():
         return seg
 
-    # remove upper and lower gaps between segmentation and image borders
+    # Remove the upper and lower gaps between the segmentation and the B-scan borders
     gaps_label = label(gaps)
     seg_ids, sizes = np.unique(gaps_label, return_counts=True)
     sizes, seg_ids = zip(*sorted(zip(sizes, seg_ids), reverse=True))
@@ -582,7 +583,7 @@ def fill_gaps_watershed(
     for border_id in border_ids:
         gaps[gaps_label == border_id] = 0
 
-    # Use segmentation labels as markers
+    # Use the label IDs as markers
     markers = seg.copy()
     markers = markers.astype(int)
 

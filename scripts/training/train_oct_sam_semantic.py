@@ -11,7 +11,7 @@ ROOT_DIR = "/mnt/vast-nhr/projects/nim00007/data/mace/oct-data/semantic_training
 
 
 def get_loaders(patch_shape, batch_size):
-    # pretrain data from public datasets
+    # Pretraining data from the public datasets
     train_paths = sorted(glob(os.path.join(ROOT_DIR, "duke_dme_train", "*.h5"))) +\
         sorted(glob(os.path.join(ROOT_DIR, "hcms_train", "*.h5")))
     val_paths = sorted(glob(os.path.join(ROOT_DIR, "duke_dme_val", "*.h5"))) +\
@@ -43,7 +43,7 @@ def get_loaders(patch_shape, batch_size):
         raw_transform=raw_trafo,
     )
 
-    # training data from the UMG-RP dataset
+    # Training data from the UMG-RP dataset
     image_key = "image"
     label_key = "labels/edit_v3"
     train_paths = sorted(glob(os.path.join(ROOT_DIR, "umg_rp_train", "*.h5")))
@@ -63,7 +63,7 @@ def get_loaders(patch_shape, batch_size):
         raw_transform=raw_trafo,
     )
 
-    # combine training data
+    # Combine the training data
     train_dataset = ConcatDataset([train_dataset_01, train_dataset_02])
     val_dataset = ConcatDataset([val_dataset_01, val_dataset_02])
 
@@ -75,10 +75,10 @@ def get_loaders(patch_shape, batch_size):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Train OCT-SAM for semantic segmentation on both public and the UMG-RP datset."
+        description="Train OCT-SAM for semantic segmentation on the public datasets and the UMG-RP dataset."
     )
     parser.add_argument("-m", "--model", type=str, default="oct-sam-semantic",
-                        help="Model name of pretrained model.")
+                        help="Name of the new model.")
     args = parser.parse_args()
 
     patch_shape = (384, 992)

@@ -1,7 +1,7 @@
 # Training and evaluation of OCT-SAM
 
-To install OCT-SAM and segment B-scans with the trained model, see [oct-sam.md](oct-sam.md).
-For the datasets, their layers and their voxel sizes, see [training_data.md](training_data.md).
+To install OCT-SAM and segment B-scans with the published model, see [oct_sam.md](oct_sam.md).
+For the datasets, their layers and their pixel sizes, see [training_data.md](training_data.md).
 
 OCT-SAM is a fine-tuned [MedicoSAM](https://doi.org/10.1109/TMI.2025.3644811) model with the model type `vit_b`.
 MedicoSAM is based on [µSAM](https://doi.org/10.1038/s41592-024-02580-4) (Segment Anything for Microscopy).
@@ -29,9 +29,9 @@ python scripts/process_data/prepare_data.py --format h5 -i /path/to/DUKE_DME_DAT
 ```
 The output H5 files contain the label in the key `masks`.
 The files have the standard names, for example `hcms_hc_01_z00.h5`.
-With `--legacy_names`, the files have the names of the pre-training data of the published models, for example `hc01_spectralis_macula_v1_s1_R_000.h5`.
+With `--legacy_names`, the files have the names of the pretraining data of the published models, for example `hc01_spectralis_macula_v1_s1_R_000.h5`.
 See [B-scan names](training_data.md#b-scan-names).
-`--keep_is_os` keeps the 8 HCMS layers. The published models were pre-trained with these 8 layers.
+`--keep_is_os` keeps the 8 HCMS layers. The published models were pretrained with these 8 layers.
 Without the option, the HCMS labels have the 7 layers of the models. See [Mapping to the 7 layers](training_data.md#mapping-to-the-7-layers).
 
 The UMG-RP H5 files need no conversion. The training reads `labels/edit_v3`. See [UMG-RP](training_data.md#umg-rp).
