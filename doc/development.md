@@ -95,6 +95,50 @@ The file names use internal model names. See [oct_sam_training.md](oct_sam_train
 
 ## Conventions
 
+### Terms
+
+Use one term for each concept in docs, docstrings, comments and help texts.
+
+| Concept | Use | Do not use in prose |
+|---|---|---|
+| One 2D OCT image `(y, x)` | B-scan | slice, frame, scan, image (when it means the B-scan), case |
+| File or array with several B-scans `(z, y, x)` | stack | volume, 3D image, tomogram |
+| 3D OCT acquisition of one eye (dataset descriptions only) | volume | |
+| Heyex input file | VOL file | tomogram |
+| 2D physical size `(axial, lateral)` | pixel size | voxel size, resolution, pitch, pixel spacing |
+| 3-value `VOXEL_SIZE (z, y, x)` only | voxel size | |
+| z distance between B-scans | slice distance | |
+| Image axes | axial, lateral | vertical, horizontal, depth |
+| A position on the lateral axis | x position (column) | vertical/horizontal position |
+| One column of a B-scan | A-scan | image column, A-scan column |
+| Output of a model or of post-processing | segmentation | prediction, annotation |
+| Ground-truth array for training or evaluation | label | annotation, mask, ground truth |
+| The manual drawing work and its raw result | annotation (`labels/original`, annotation cycle) | |
+| Integer in a label array or segmentation | label ID | layer ID, segmentation ID, label value, class |
+| Model that a user downloads | published model | pre-trained model, trained model |
+| Start model of a fine-tuning | pretrained model | pre-trained |
+| OCT-SAM stage 1 | pretraining | pre-training |
+| Training that starts from a pretrained model | fine-tune | finetune, fine tune |
+| Fine-tuning on corrected labels with `oct_tools.retrain_nnunet` | retrain | |
+| Trained, saved artifact | model | network (use "network" only for the computation) |
+| Named entry in an H5 file | key | dataset |
+| Folder | folder | directory, dir |
+| Table output | TSV file, XLSX file | Excel file, workbook |
+| ETDRS geometry on one B-scan | ETDRS-like grid, ETDRS-like areas | ETDRS grid, ETDRS-grid areas, ETDRS sections |
+| Fovea marker / its napari layer `fovea reference point` | fovea point | foveal point, foveal reference point, fovea position |
+| Thickness marker / napari layer `thickness reference point` | reference point | |
+| CFT | central foveal thickness | central fovea thickness, fovea thickness |
+| Binary retina | retinal band, retinal thickness | retina thickness |
+| Objects in napari | napari layer; napari's type names `Labels`, `Points`, `Shapes` layer | bare "layer" next to "retinal layer" |
+| Anatomy | retinal layer | |
+| Scores | F1 score, Dice score, symmetric best Dice score | F1-score, Dice (alone) |
+| Tool and package | µSAM (tool), `micro_sam` (package), napari (lower case), ownCloud | micro-sam, Napari, OwnCloud |
+| Post-processing | post-processing | postprocessing (prose) |
+| Units | µm in Markdown. um in code prose (ASCII). Keep `[µm]`, `[mm²]` in output column literals. | micrometer, microns |
+
+- Characters: use ASCII `-`, `->` and `...` instead of em/en dashes, arrows, ellipses and `≈`. Write number ranges as `0.68-0.93` and label ranges as `1-7`. Keep µ, ², µSAM and Göttingen.
+- Placeholders: the walkthroughs use `/path/to/...`. The training docs use `<UPPER_CASE>`.
+
 ### Axis order
 
 - A 2D B-scan or segmentation is `(y, x)`: axial (depth) and lateral. Each column is one A-scan.
