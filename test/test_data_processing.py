@@ -13,8 +13,9 @@ from scipy.io import savemat
 
 from oct_tools.data.data_processing import (
     Sample, _load_duke_data, _surfaces_to_label, case_source, copy_cases, create_train_val_splits_for_finetuning,
-    legacy_nnunet_name, merge_photoreceptor_segments, prepare_dataset, read_duke_dme, read_split, read_umg_rp,
-    split_nnunet_dataset, split_sam_data, split_semantic_data, standard_name, umg_rp_source_name,
+    find_used_patients, legacy_nnunet_name, merge_photoreceptor_segments, patient_id, prepare_dataset, read_duke_dme,
+    read_split, read_umg_rp, split_nnunet_dataset, split_sam_data, split_semantic_data, standard_name,
+    umg_rp_source_name,
 )
 
 SPLIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "doc", "train_splits")
@@ -399,6 +400,29 @@ class TestSplits(unittest.TestCase):
             for name in names:
                 with open(os.path.join(tmp_dir, name)) as f, open(os.path.join(SPLIT_DIR, name)) as g:
                     self.assertEqual(json.load(f), json.load(g), name)
+
+
+class TestPatientUsage(unittest.TestCase):
+    def test_patient_id(self):
+        for name in ("RP57_243333_z15", "RP057_2022_OD_z15", "umgrp_057_2022_OD_z15", "oct_30057_2022_OD_015"):
+            self.assertEqual(patient_id(name), "RP057")
+        self.assertEqual(patient_id("RP01_05_07_2023OS025"), "RP001")
+        self.assertEqual(patient_id("RP122_2025_OD_z08"), "RP122")
+        self.assertEqual(patient_id("RP_122_25_08_19_358300_z26"), "RP122")
+        for name in ("hcms_hc_01_z00", "oct_11001_000", "duke_01_z10", "RP1234_2025_OD_z08"):
+            with self.assertRaises(ValueError):
+                patient_id(name)
+
+    def test_find_used_patients(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = os.path.join(tmp_dir, "patient_usage.tsv")
+            with open(path, "w") as f:
+                f.write("patient\tuse\tvolumes\tb_scans\n")
+                f.write("RP057\ttrain_val\t2022_OD\t1\n")
+                f.write("RP057\tlongitudinal\t2022\t1\n")
+                f.write("RP042\tlongitudinal\t2022\t1\n")
+            found = find_used_patients(["RP57_243333_z15", "RP42_1_z24", "RP07_2_z10"], path)
+        self.assertEqual(found, {"RP57_243333_z15": {"train_val", "longitudinal"}, "RP42_1_z24": {"longitudinal"}})
 
 
 class TestEditAnnotations(unittest.TestCase):
