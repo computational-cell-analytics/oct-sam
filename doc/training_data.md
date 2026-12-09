@@ -7,7 +7,7 @@ This page is the reference for the datasets, their layers, their pixel sizes and
 |---|---|---|---|---|---|
 | HCMS | 35: 14 healthy controls, 21 with multiple sclerosis | 1568 (32 volumes x 49 B-scans) | 3.87 | 5.8 | Public |
 | Duke DME | 10 with diabetic macular edema | 110 | 3.87 | 11.33 | Public |
-| UMG-RP | 37 with retinitis pigmentosa | 224 | 3.87 | 5.88 | Private |
+| UMG-RP | 30 with retinitis pigmentosa | 224 | 3.87 | 5.88 | Private |
 
 The data conversion writes these pixel sizes into the NIfTI files for nnU-Net.
 The sections below give the slice distance between the B-scans of a volume.
@@ -37,7 +37,7 @@ The sections below give the slice distance between the B-scans of a volume.
 
 ## UMG-RP
 
-- A retrospective cohort of 37 RP patients of the Department of Ophthalmology, University Medical Center Göttingen, from 2019 to 2025.
+- A retrospective cohort of 30 RP patients of the Department of Ophthalmology, University Medical Center Göttingen, from 2019 to 2025.
 - 224 B-scans with a manual annotation of the 7 layers.
 - The data is private.
 
@@ -65,6 +65,36 @@ The annotation cycles are in these folders:
 | `annotations_training_cycle_1` | `20251126` |
 | `annotations_training_cycle_2` | `20251215` |
 | `annotations_training_cycle_3` | `20260105` |
+
+## UMG-RP patients
+
+`doc/patient_usage.tsv` lists the uses of each UMG-RP patient. It has one row for each patient and use.
+
+| Column | Content |
+|---|---|
+| `patient` | The patient, for example `RP057` |
+| `use` | The use, see the next table |
+| `volumes` | The volumes as `<year>_<eye>`. For `longitudinal`, the years of the visits only, because the eye is not known. |
+| `b_scans` | The number of B-scans |
+
+| Use | Patients | B-scans | Content |
+|---|---|---|---|
+| `train_val` | 30 | 226 | Training and validation data of the published models and of all splits in `doc/train_splits` |
+| `test_20250717` | 11 | 20 | The test set of 2025-07-17 |
+| `clinical_validation` | 6 | 30 | The validation of the thickness measurement against manual measurements |
+| `longitudinal` | 3 | 9 | The central B-scan of 3 visits of each patient |
+
+- The 226 `train_val` B-scans are the 224 B-scans of this page and the 2 B-scans in `UMG_RP_EXCLUDED`. Only OCT-SAM V1 used these 2 B-scans.
+- The splits are per B-scan, not per patient. Thus a patient can be in the training data, in the validation data or in both. For example, RP037 is only in the validation data of `train_splits_iterative_all.json`. One use `train_val` covers both, because the validation data also selects the model.
+- 10 of the 11 `test_20250717` patients are also `train_val` patients. 5 test B-scans are also in the training or validation data: `RP020_2024_OD_z20` and `RP023_2022_OD_z10`, `z24`, `z30`, `z40`.
+- The `longitudinal` patients RP001 and RP057 are also `train_val` patients. The 2025 visit of RP057 has the same year as the `train_val` volumes `2025_OD` and `2025_OS`. Their central B-scans `RP057_2025_OD_z24` and `RP057_2025_OS_z24` are `train_val` B-scans. If the visit is the same acquisition, the longitudinal B-scan of 2025 is a `train_val` B-scan.
+
+To prevent data leakage:
+
+- Select new test data only from patients that have no `train_val` row.
+- Convert the annotations of a test set with `scripts/process_data/convert_annotations.py --test`. The script stops before it writes a file if a B-scan belongs to a `train_val` patient. Without `--test`, the script only prints the uses of the patients.
+- After you create a test set, add its patients with the use `test_<date>`. Do not use these patients for training.
+- After an annotation cycle for training, add or update the `train_val` rows.
 
 ## Mapping to the 7 layers
 

@@ -116,6 +116,6 @@ The segmentation contains 7 layers. Label `0` is the background.
 ## Data
 
 Two public datasets, HCMS and Duke DME, and the private dataset UMG-RP were used for training.
-UMG-RP contains a retrospective cohort of 37 RP patients of the Department of Ophthalmology, University Medical Center Göttingen, from 2019 to 2025.
+UMG-RP contains a retrospective cohort of 30 RP patients of the Department of Ophthalmology, University Medical Center Göttingen, from 2019 to 2025.
 On 2026-04-29, it was not clear if UMG-RP will be published.
 [doc/training_data.md](doc/training_data.md) describes the datasets.

@@ -1,3 +1,4 @@
+import csv
 import importlib.util
 import json
 import os
@@ -19,7 +20,8 @@ from oct_tools.data.data_processing import (
     umg_rp_source_name,
 )
 
-SPLIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "doc", "train_splits")
+DOC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "doc")
+SPLIT_DIR = os.path.join(DOC_DIR, "train_splits")
 EDIT_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "process_data",
                            "edit_annotations.py")
 CONVERT_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "process_data",
@@ -426,6 +428,32 @@ class TestPatientUsage(unittest.TestCase):
                 f.write("RP042\tlongitudinal\t2022\t1\n")
             found = find_used_patients(["RP57_243333_z15", "RP42_1_z24", "RP07_2_z10"], path)
         self.assertEqual(found, {"RP57_243333_z15": {"train_val", "longitudinal"}, "RP42_1_z24": {"longitudinal"}})
+
+    def test_usage_file(self):
+        patients = {}
+        with open(os.path.join(DOC_DIR, "patient_usage.tsv"), newline="") as f:
+            for row in csv.DictReader(f, delimiter="\t"):
+                patients.setdefault(row["use"], set()).add(row["patient"])
+
+        split_files = sorted(glob(os.path.join(SPLIT_DIR, "*.json")))
+        self.assertTrue(split_files)
+        for split_file in split_files:
+            with open(split_file) as f:
+                folds = json.load(f)
+            split_patients = {
+                patient_id(name) for fold in folds for names in fold.values() for name in names
+                if case_source(name) == "umg_rp"
+            }
+            self.assertLessEqual(split_patients, patients["train_val"], split_file)
+
+        mapped = {}
+        with open(os.path.join(DOC_DIR, "name_mapping.tsv"), newline="") as f:
+            for row in csv.DictReader(f, delimiter="\t"):
+                patient = patient_id(row["Files_edit"])
+                self.assertEqual(patient_id(row["Files_orig"]), patient, row["Files_orig"])
+                mapped.setdefault(row["Description"].split("/")[0], set()).add(patient)
+        self.assertLessEqual(mapped["training_data"], patients["train_val"])
+        self.assertLessEqual(mapped["validation_data"], patients["test_20250717"])
 
     def test_convert_annotations_test_flag(self):
         spec = importlib.util.spec_from_file_location("convert_annotations", CONVERT_SCRIPT)
