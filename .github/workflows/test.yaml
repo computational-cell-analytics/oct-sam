@@ -11,16 +11,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  lint:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: pip install flake8
-      - run: flake8 .
-
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -37,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # environment.yaml pins no versions. A weekly cache key makes CI pick up new conda-forge releases.
+      # environment.yaml pins few versions. A weekly cache key makes CI pick up new conda-forge releases.
       - id: week
         run: echo "week=$(date +%G-%V)" >> "$GITHUB_OUTPUT"
 

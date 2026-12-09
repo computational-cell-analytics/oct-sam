@@ -12,7 +12,7 @@ flake8 .
 
 - Use `discover`. The standard library also has a package `test`, so `python -m unittest test.test_x` imports the wrong package.
 - The tests make small synthetic B-scans in memory. They do not need data from the cluster, and they run without a display.
-- GitHub Actions runs `flake8 .` and the tests on Linux, macOS and Windows for each pull request and each push to `master` (`.github/workflows/test.yaml`).
+- GitHub Actions runs the tests on Linux, macOS and Windows for each pull request and each push to `master` (`.github/workflows/test.yaml`).
 - For behavior that the tests do not cover, run the command on real data and check the result in napari.
 
 ## Package layout
