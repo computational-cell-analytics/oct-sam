@@ -39,7 +39,7 @@ Background:
 ## Input data
 
 - Use TIF files. A file contains one 2D B-scan `(y, x)` or a stack of B-scans `(z, y, x)`.
-- Use grayscale B-scans. `oct_tools.apply_nnunet` also accepts RGB B-scans and averages the three channels.
+- Use grayscale B-scans. `oct_tools.apply_nnunet` also accepts RGB and RGBA B-scans and averages the three color channels.
 - Do not scale the B-scans.
 
 By default, all commands use the pixel size of the Heidelberg Spectralis: 3.87 µm axial and 5.88 µm lateral.
@@ -51,7 +51,7 @@ For a device with a different pixel size, the thicknesses and areas of the napar
 
 Convert a Heidelberg Heyex VOL file into a TIF stack:
 ```bash
-oct_tools.convert_vol -i /path/to/tomogram.vol -o data/tomogram.tif
+oct_tools.convert_vol -i /path/to/your_stack.vol -o data/stack.tif
 ```
 For a folder of VOL files, give an input folder and an output folder: `oct_tools.convert_vol -i /path/to/vol_folder -o data/tif_folder`.
 The command prints the pixel size of each VOL file. If it is not the Spectralis pixel size above, give it to `oct_tools.metrics -v`.

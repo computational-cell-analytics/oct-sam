@@ -38,7 +38,7 @@ def _measure(segmentation, fovea_point=None, reference_point=None, extra_informa
     return measurements, etdrs_mask, notification_str
 
 
-def _first_point(viewer: napari.Viewer, layer_name: str) -> Optional[Tuple[float]]:
+def _first_point(viewer: napari.Viewer, layer_name: str) -> Optional[Tuple[float, float]]:
     """Return the first point of a napari Points layer.
 
     A missing or empty layer is not an error. The caller then skips the columns that

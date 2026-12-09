@@ -194,24 +194,24 @@ def read_hcms(input_dir: str, merge_is_os: bool = True) -> Iterator[Sample]:
     Yields:
         One sample for each B-scan.
     """
-    tomograms = sorted(glob(os.path.join(input_dir, "vol", "*.vol")))
-    for tomo in tqdm(tomograms, desc="HCMS volumes"):
-        name = os.path.splitext(os.path.basename(tomo))[0]
+    vol_files = sorted(glob(os.path.join(input_dir, "vol", "*.vol")))
+    for vol_path in tqdm(vol_files, desc="HCMS volumes"):
+        name = os.path.splitext(os.path.basename(vol_path))[0]
         if name[:2] not in _HCMS_PREFIXES:
-            raise ValueError(f"The name of {tomo} must start with one of {sorted(_HCMS_PREFIXES)}.")
+            raise ValueError(f"The name of {vol_path} must start with one of {sorted(_HCMS_PREFIXES)}.")
         try:
             control_pts = loadmat(os.path.join(input_dir, "delineation", f"{name}.mat"))["control_pts"]
         except KeyError:
-            print("Could not find control points for", tomo)
+            print("Could not find control points for", vol_path)
             continue
 
-        data = read_volume(tomo)
+        data = read_volume(vol_path)
         labels = _surfaces_to_label(control_pts, data.shape)
         for z in range(len(data)):
             try:
                 label = merge_photoreceptor_segments(labels[z]) if merge_is_os else labels[z]
             except ValueError as error:
-                raise ValueError(f"{tomo}, B-scan {z}: {error}") from error
+                raise ValueError(f"{vol_path}, B-scan {z}: {error}") from error
             standard = _hcms_name(name[:2], name[2:4], z)
             yield Sample(standard, legacy_nnunet_name(standard), f"{name}_{z:03}", data[z], label)
 

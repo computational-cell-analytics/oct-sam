@@ -64,7 +64,7 @@ class LineLengthTableWidget(QWidget):
         self._viewer = viewer
         self._shape_layer: Optional[Shapes] = None
         self._layer_name: str = ""
-        self._voxel_size: Tuple[float] = voxel_size
+        self._voxel_size: Tuple[float, float] = voxel_size
 
         # GUI
         @magicgui(

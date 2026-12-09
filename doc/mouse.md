@@ -55,7 +55,7 @@ If the download stops, delete `checkpoints/nnunet_model_013_oct-2d-binary.zip` a
 
 Put all B-scans into one input folder.
 - Use one TIF file for each 2D B-scan, or one TIF file for each stack of B-scans.
-- Grayscale and RGB TIF files are both supported. The conversion averages the three RGB channels.
+- Grayscale, RGB and RGBA TIF files are supported. The conversion averages the three color channels.
 - Put only images into the input folder. The conversion reads every TIF file, including label files.
 
 The conversion writes a pixel size of (3.87, 5.88) µm (axial, lateral) into each NIfTI file.

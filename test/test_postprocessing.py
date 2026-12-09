@@ -13,7 +13,7 @@ def _band_rows(index):
 
 
 def _stacked_bands(n_bands):
-    """Build a segmentation of n_bands full-width bands with instance IDs 1..n_bands."""
+    """Build a segmentation of n_bands full-width bands with label IDs 1-n_bands."""
     seg = np.zeros((HEIGHT, WIDTH), dtype=np.uint32)
     for i in range(n_bands):
         seg[_band_rows(i)] = i + 1

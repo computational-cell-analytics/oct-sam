@@ -28,8 +28,7 @@ def get_instance_stats(
     Returns:
         Dictionary for every label ID:
             label ID -> {
-                'xmin', 'xmax', 'ymin', 'ymax', 'xc', 'yc',
-                'height', 'width', 'coords', 'area'
+                'xmin', 'xmax', 'ymin', 'ymax', 'xc', 'yc', 'coords', 'area'
             }
     """
     props = regionprops(mask)
@@ -565,10 +564,11 @@ def fill_gaps_watershed(
     Args:
         seg: Integer segmentation of one B-scan.
         img: The B-scan, used as topography.
-        max_label_size: Maximal label size. Instances with more occurrences are filtered out.
+        max_label_size: Maximum size of a gap in pixels. A larger gap, such as the background above or
+            below the retina, stays unlabeled.
 
     Returns:
-        Filtered segmentation.
+        Segmentation with the filled gaps.
     """
     # Mask of unlabeled pixels
     gaps = seg == 0
