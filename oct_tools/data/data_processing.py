@@ -1,9 +1,10 @@
+import csv
 import json
 import os
 import re
 import shutil
 from glob import glob
-from typing import Dict, Iterable, Iterator, List, NamedTuple, Optional, Sequence, Tuple
+from typing import Dict, Iterable, Iterator, List, NamedTuple, Optional, Sequence, Set, Tuple
 
 import h5py
 import nibabel as nib
@@ -109,6 +110,49 @@ def umg_rp_source_name(name: str) -> str:
     if not standard.startswith("umgrp_"):
         raise ValueError(f"{name} is not a UMG-RP name.")
     return "RP" + standard[len("umgrp_"):]
+
+
+def patient_id(name: str) -> str:
+    """Return the UMG-RP patient of a B-scan name, e.g. "RP057".
+
+    The function accepts the original acquisition names (e.g. "RP57_243333_z15", "RP01_05_07_2023OS025",
+    "RP_122_25_08_19_358300_z26"), the UMG-RP H5 names, the standard names and the legacy nnU-Net names.
+
+    Args:
+        name: The B-scan name, without a folder.
+
+    Returns:
+        The patient as "RP" and a 3-digit number.
+
+    Raises:
+        ValueError: If the name has no UMG-RP patient.
+    """
+    match = re.match(r"(?:RP_?|umgrp_|oct_30)(\d{1,3})(?!\d)", name)
+    if match is None:
+        raise ValueError(f"{name} is not a UMG-RP name such as RP57_243333_z15 or RP057_2022_OD_z15.")
+    return f"RP{int(match.group(1)):03}"
+
+
+def find_used_patients(names: Sequence[str], usage_file: str) -> Dict[str, Set[str]]:
+    """Find the B-scans of patients that the patient-usage file lists.
+
+    Args:
+        names: The B-scan names, in a form that `patient_id` accepts.
+        usage_file: The TSV file with the columns `patient` and `use`, e.g. doc/patient_usage.tsv.
+
+    Returns:
+        The uses of the patient for each B-scan of a listed patient, e.g. {"RP57_243333_z15": {"train_val"}}.
+    """
+    usage: Dict[str, Set[str]] = {}
+    with open(usage_file, newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            usage.setdefault(row["patient"], set()).add(row["use"])
+    found = {}
+    for name in names:
+        uses = usage.get(patient_id(name))
+        if uses:
+            found[name] = uses
+    return found
 
 
 def merge_photoreceptor_segments(label: np.ndarray) -> np.ndarray:

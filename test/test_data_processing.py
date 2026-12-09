@@ -1,3 +1,4 @@
+import csv
 import importlib.util
 import json
 import os
@@ -9,17 +10,22 @@ from unittest import mock
 import h5py
 import nibabel as nib
 import numpy as np
+import tifffile
 from scipy.io import savemat
 
 from oct_tools.data.data_processing import (
     Sample, _load_duke_data, _surfaces_to_label, case_source, copy_cases, create_train_val_splits_for_finetuning,
-    legacy_nnunet_name, merge_photoreceptor_segments, prepare_dataset, read_duke_dme, read_split, read_umg_rp,
-    split_nnunet_dataset, split_sam_data, split_semantic_data, standard_name, umg_rp_source_name,
+    find_used_patients, legacy_nnunet_name, merge_photoreceptor_segments, patient_id, prepare_dataset, read_duke_dme,
+    read_split, read_umg_rp, split_nnunet_dataset, split_sam_data, split_semantic_data, standard_name,
+    umg_rp_source_name,
 )
 
-SPLIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "doc", "train_splits")
+DOC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "doc")
+SPLIT_DIR = os.path.join(DOC_DIR, "train_splits")
 EDIT_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "process_data",
                            "edit_annotations.py")
+CONVERT_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "process_data",
+                              "convert_annotations.py")
 
 
 def _write_split(path, train, val):
@@ -399,6 +405,81 @@ class TestSplits(unittest.TestCase):
             for name in names:
                 with open(os.path.join(tmp_dir, name)) as f, open(os.path.join(SPLIT_DIR, name)) as g:
                     self.assertEqual(json.load(f), json.load(g), name)
+
+
+class TestPatientUsage(unittest.TestCase):
+    def test_patient_id(self):
+        for name in ("RP57_243333_z15", "RP057_2022_OD_z15", "umgrp_057_2022_OD_z15", "oct_30057_2022_OD_015"):
+            self.assertEqual(patient_id(name), "RP057")
+        self.assertEqual(patient_id("RP01_05_07_2023OS025"), "RP001")
+        self.assertEqual(patient_id("RP122_2025_OD_z08"), "RP122")
+        self.assertEqual(patient_id("RP_122_25_08_19_358300_z26"), "RP122")
+        for name in ("hcms_hc_01_z00", "oct_11001_000", "duke_01_z10", "RP1234_2025_OD_z08"):
+            with self.assertRaises(ValueError):
+                patient_id(name)
+
+    def test_find_used_patients(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            path = os.path.join(tmp_dir, "patient_usage.tsv")
+            with open(path, "w") as f:
+                f.write("patient\tuse\tvolumes\tb_scans\n")
+                f.write("RP057\ttrain_val\t2022_OD\t1\n")
+                f.write("RP057\tlongitudinal\t2022\t1\n")
+                f.write("RP042\tlongitudinal\t2022\t1\n")
+            found = find_used_patients(["RP57_243333_z15", "RP42_1_z24", "RP07_2_z10"], path)
+        self.assertEqual(found, {"RP57_243333_z15": {"train_val", "longitudinal"}, "RP42_1_z24": {"longitudinal"}})
+
+    def test_usage_file(self):
+        patients = {}
+        with open(os.path.join(DOC_DIR, "patient_usage.tsv"), newline="") as f:
+            for row in csv.DictReader(f, delimiter="\t"):
+                patients.setdefault(row["use"], set()).add(row["patient"])
+
+        split_files = sorted(glob(os.path.join(SPLIT_DIR, "*.json")))
+        self.assertTrue(split_files)
+        for split_file in split_files:
+            with open(split_file) as f:
+                folds = json.load(f)
+            split_patients = {
+                patient_id(name) for fold in folds for names in fold.values() for name in names
+                if case_source(name) == "umg_rp"
+            }
+            self.assertLessEqual(split_patients, patients["train_val"], split_file)
+
+        mapped = {}
+        with open(os.path.join(DOC_DIR, "name_mapping.tsv"), newline="") as f:
+            for row in csv.DictReader(f, delimiter="\t"):
+                patient = patient_id(row["Files_edit"])
+                self.assertEqual(patient_id(row["Files_orig"]), patient, row["Files_orig"])
+                mapped.setdefault(row["Description"].split("/")[0], set()).add(patient)
+        self.assertLessEqual(mapped["training_data"], patients["train_val"])
+        self.assertLessEqual(mapped["validation_data"], patients["test_20250717"])
+
+    def test_convert_annotations_test_flag(self):
+        spec = importlib.util.spec_from_file_location("convert_annotations", CONVERT_SCRIPT)
+        convert = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(convert)
+
+        image = np.full((8, 16), 50, dtype=np.uint8)
+        label = np.ones((8, 16), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            input_dir = os.path.join(tmp_dir, "input")
+            os.makedirs(input_dir)
+            # RP57 is a train_val patient. RP42 is only a longitudinal patient.
+            for name in ("RP57_243333_z15", "RP42_1_z24"):
+                tifffile.imwrite(os.path.join(input_dir, f"{name}.tif"), image)
+                tifffile.imwrite(os.path.join(input_dir, f"{name}_committed_objects.tif"), label)
+
+            output_dir = os.path.join(tmp_dir, "test")
+            argv = ["convert_annotations.py", "-i", input_dir, "-o", output_dir, "--test"]
+            with mock.patch("sys.argv", argv), self.assertRaisesRegex(ValueError, "RP57_243333_z15"):
+                convert.main()
+            self.assertFalse(os.path.exists(output_dir))
+
+            os.remove(os.path.join(input_dir, "RP57_243333_z15_committed_objects.tif"))
+            with mock.patch("sys.argv", argv):
+                convert.main()
+            self.assertEqual(os.listdir(output_dir), ["RP42_1_z24.h5"])
 
 
 class TestEditAnnotations(unittest.TestCase):
