@@ -4,7 +4,8 @@ channels:
   - conda-forge
 
 dependencies:
-  - micro_sam
+  # micro_sam 2 moved the SAM1 API, which OCT-SAM uses, to micro_sam.v1.
+  - micro_sam <2
   - napari
   - nibabel
   - openpyxl
