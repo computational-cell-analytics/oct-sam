@@ -19,7 +19,7 @@ VOXEL_SIZE = (121.41720950603485, 3.87166976, 5.8814)
 
 def _compute_thickness_per_column(
     mask: np.ndarray,
-    spacing: Tuple[float],
+    spacing: Tuple[float, float],
 ) -> List[float]:
     """Compute the thickness in each column of a binary mask.
 
@@ -44,7 +44,7 @@ def _compute_thickness_per_column(
 def _thickness_at_reference(
     mask: np.ndarray,
     reference_position: float,
-    spacing: Tuple[float],
+    spacing: Tuple[float, float],
 ) -> float:
     """Calculate the thickness of a binary mask at the reference point.
 
@@ -64,7 +64,7 @@ def _thickness_at_reference(
 def _span_at_reference(
     segmentation: np.ndarray,
     reference_position: float,
-    spacing: Tuple[float],
+    spacing: Tuple[float, float],
 ) -> float:
     """Calculate the distance from the topmost to the bottommost labeled pixel in one column.
 
@@ -86,7 +86,7 @@ def _span_at_reference(
     return float(rows[-1] - rows[0] + 1) * spacing[0]
 
 
-def _check_point_inside(point: Tuple[float], segmentation: np.ndarray, name: str):
+def _check_point_inside(point: Tuple[float, float], segmentation: np.ndarray, name: str):
     """Raise if a point lies outside the segmentation.
 
     Args:
@@ -104,10 +104,10 @@ def _check_point_inside(point: Tuple[float], segmentation: np.ndarray, name: str
 def _get_etdrs_grid_single(
     mask: np.ndarray,
     reference_position: float,
-    spacing: Tuple[float],
+    spacing: Tuple[float, float],
     min_dist: int = 0,
     max_dist: int = 1,
-) -> float:
+) -> Tuple[float, np.ndarray]:
     """Calculate the area of one ETDRS-like area of a binary mask.
 
     The area is the part of the mask in the columns between the minimum and maximum distance
@@ -260,8 +260,8 @@ def _compute_length(mask, pixel_spacing=(1.0, 1.0)):
 
 def get_etdrs_mask(
     segmentation: np.ndarray,
-    spacing: Optional[Tuple[float]] = None,
-    fovea_point: Optional[Tuple[float]] = None,
+    spacing: Optional[Tuple[float, float]] = None,
+    fovea_point: Optional[Tuple[float, float]] = None,
 ) -> Tuple[Optional[np.ndarray], Optional[str]]:
     """Obtain a mask of the ETDRS-like areas around the fovea point.
 
@@ -296,11 +296,11 @@ def get_etdrs_mask(
 
 def run_measurement(
     segmentation: np.ndarray,
-    spacing: Optional[Tuple[float]] = None,
+    spacing: Optional[Tuple[float, float]] = None,
     extra_information: bool = False,
     extra_columns: Optional[pd.DataFrame] = None,
-    fovea_point: Optional[Tuple[float]] = None,
-    reference_point: Optional[Tuple[float]] = None,
+    fovea_point: Optional[Tuple[float, float]] = None,
+    reference_point: Optional[Tuple[float, float]] = None,
 ) -> pd.DataFrame:
     """Measure the retinal layers of one segmented B-scan.
 
