@@ -39,7 +39,7 @@ Background:
 ## Input data
 
 - Use TIF files. A file contains one 2D B-scan `(y, x)` or a stack of B-scans `(z, y, x)`.
-- Use grayscale B-scans. `oct_tools.apply_nnunet` also accepts RGB B-scans and averages the three channels.
+- Use grayscale B-scans. `oct_tools.apply_nnunet` also accepts RGB and RGBA B-scans and averages the three color channels.
 - Do not scale the B-scans.
 
 By default, all commands use the pixel size of the Heidelberg Spectralis: 3.87 µm axial and 5.88 µm lateral.

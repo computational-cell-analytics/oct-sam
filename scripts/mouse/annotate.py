@@ -21,8 +21,8 @@ def collect_bscans(image_dir, label_dir, slice_dir):
         data = imageio.imread(image_path)
         label_path = os.path.join(label_dir, f"{name}.tif")
 
-        # A last axis of 3 is one RGB B-scan, as in oct_tools.data.data_reader.read_volume.
-        if data.ndim != 3 or data.shape[-1] == 3:
+        # A last axis of 3 or 4 is one RGB or RGBA B-scan, as in oct_tools.data.data_reader.read_volume.
+        if data.ndim != 3 or data.shape[-1] in (3, 4):
             images.append(image_path)
             labels.append(label_path)
             if not os.path.exists(label_path):

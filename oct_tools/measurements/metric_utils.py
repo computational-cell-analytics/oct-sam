@@ -529,7 +529,7 @@ def measure_binary_thickness(
     for image_file, label_file in _pair_files(image_path, label_path):
         label = imageio.imread(label_file)
         image_shape = imageio.imread(image_file).shape
-        # An RGB B-scan has the shape (height, width, 3).
+        # An RGB or RGBA B-scan has the shape (height, width, 3) or (height, width, 4).
         if label.ndim != 2 or image_shape[:2] != label.shape:
             raise ValueError(
                 f"Only 2D B-scans are supported. {label_file} has the shape {label.shape}, "
