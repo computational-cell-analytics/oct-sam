@@ -9,6 +9,7 @@ from unittest import mock
 import h5py
 import nibabel as nib
 import numpy as np
+import tifffile
 from scipy.io import savemat
 
 from oct_tools.data.data_processing import (
@@ -21,6 +22,8 @@ from oct_tools.data.data_processing import (
 SPLIT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "doc", "train_splits")
 EDIT_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "process_data",
                            "edit_annotations.py")
+CONVERT_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts", "process_data",
+                              "convert_annotations.py")
 
 
 def _write_split(path, train, val):
@@ -423,6 +426,32 @@ class TestPatientUsage(unittest.TestCase):
                 f.write("RP042\tlongitudinal\t2022\t1\n")
             found = find_used_patients(["RP57_243333_z15", "RP42_1_z24", "RP07_2_z10"], path)
         self.assertEqual(found, {"RP57_243333_z15": {"train_val", "longitudinal"}, "RP42_1_z24": {"longitudinal"}})
+
+    def test_convert_annotations_test_flag(self):
+        spec = importlib.util.spec_from_file_location("convert_annotations", CONVERT_SCRIPT)
+        convert = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(convert)
+
+        image = np.full((8, 16), 50, dtype=np.uint8)
+        label = np.ones((8, 16), dtype=np.uint8)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            input_dir = os.path.join(tmp_dir, "input")
+            os.makedirs(input_dir)
+            # RP57 is a train_val patient. RP42 is only a longitudinal patient.
+            for name in ("RP57_243333_z15", "RP42_1_z24"):
+                tifffile.imwrite(os.path.join(input_dir, f"{name}.tif"), image)
+                tifffile.imwrite(os.path.join(input_dir, f"{name}_committed_objects.tif"), label)
+
+            output_dir = os.path.join(tmp_dir, "test")
+            argv = ["convert_annotations.py", "-i", input_dir, "-o", output_dir, "--test"]
+            with mock.patch("sys.argv", argv), self.assertRaisesRegex(ValueError, "RP57_243333_z15"):
+                convert.main()
+            self.assertFalse(os.path.exists(output_dir))
+
+            os.remove(os.path.join(input_dir, "RP57_243333_z15_committed_objects.tif"))
+            with mock.patch("sys.argv", argv):
+                convert.main()
+            self.assertEqual(os.listdir(output_dir), ["RP42_1_z24.h5"])
 
 
 class TestEditAnnotations(unittest.TestCase):
