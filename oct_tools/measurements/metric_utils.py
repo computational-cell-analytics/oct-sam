@@ -455,7 +455,7 @@ def binary_thickness(segmentation: np.ndarray, axial_size: float = VOXEL_SIZE[1]
     Columns without retina lie outside the retina and are not used.
 
     Args:
-        segmentation: Segmentation of one B-scan. Every value above 0 is retina.
+        segmentation: Segmentation of one B-scan. Every label ID above 0 is retina.
         axial_size: Axial pixel size in um.
 
     Returns:

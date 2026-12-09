@@ -181,7 +181,7 @@ def retrain_nnunet():
                         help="Folder with the TIF, H5 or VOL files.")
     parser.add_argument("-l", "--labels", type=str, required=True,
                         help="Folder with the corrected labels in TIF or H5 format. The label IDs must be "
-                        "label IDs of the pretrained model. For a binary model, every value above 0 is foreground.")
+                        "label IDs of the pretrained model. For a binary model, every label ID above 0 is foreground.")
     parser.add_argument("-p", "--pretrained_id", type=str, required=True,
                         help="nnU-Net dataset ID of the pretrained model, e.g. 013.")
     parser.add_argument("-d", "--dataset_id", type=str, required=True,
@@ -319,7 +319,7 @@ def measure_binary():
                         help="TIF file with a B-scan, or a folder of these files.")
     parser.add_argument("-s", "--seg", required=True,
                         help="Segmentation TIF file, or a folder of segmentation TIF files with the file names "
-                        "of the B-scans. Every value above 0 is retina.")
+                        "of the B-scans. Every label ID above 0 is retina.")
     parser.add_argument("-o", "--output", required=True,
                         help="Output XLSX file. If the file exists, the rows of the measured B-scans are "
                         "replaced and all other rows stay.")

@@ -65,7 +65,7 @@ def retrain_model_nnunet(
     Args:
         input_dir: Folder with the TIF, H5 or VOL files.
         label_dir: Folder with the corrected labels in TIF or H5 format. The label IDs must be label IDs of
-            the pretrained model. For a binary model, every value above 0 is foreground.
+            the pretrained model. For a binary model, every label ID above 0 is foreground.
         pretrained_id: nnU-Net dataset ID of the pretrained model (e.g. "013").
         dataset_id: nnU-Net dataset ID of the new model. It must not exist.
         env_manager: Environment manager, e.g. "micromamba" or "conda".
